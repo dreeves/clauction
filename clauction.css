@@ -1,0 +1,581 @@
+/* A row of canal houses, as in Amsterdam. On a small screen they're the floors of one tall
+   house. Everything is in rems and on a big screen the rem grows with the window, so the
+   whole street does too.
+
+   The scenery moves by the clauction's own clock, by way of these custom properties, which
+   means that the whole street stands still until the start, after the end, and as soon as
+   someone wins:
+     --s     how far along the clauction is, from 0 to 1
+     --t     seconds, for things that turn
+     --tock  alternates between 1 and -1, for things that swing */
+
+@font-face {
+  font-family: Fredoka;
+  src: url(fonts/fredoka.woff2) format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+:root {
+  --sky:    #FCC99F;
+  --cloud:  #FFE9D3;
+  --sun:    #FFDE8C;
+  --ink:    #1B2A5C;
+  --glaze:  #FFF6EA;
+  --white:  #FFFFFF;
+  --lit:    #FFF0B8;
+  --delft:  #3568D4;
+  --peach:  #FFD6A8;
+  --tulip:  #FF5136;
+  --oranje: #FF8A1F;
+  --ochre:  #FFC83D;
+  --pink:   #F59AC1;
+  --leaf:   #57C26C;
+  --meadow: #BDE8B9;
+  --water:  #8CC4F2;
+  --stone:  #EBD3B8;
+  --brick:  #F0694A;
+  --alarm:  #C8260E;
+  --line: max(2px, .125rem);
+  --wall: max(3px, .1875rem);
+  --half: 16.5rem;           /* half of the width of the houses, at most */
+  --give: 7.75rem;           /* how tall the box is with the buttons for giving people the link, on a phone */
+  --strip: 0rem;             /* if that stays at the top of the screen when you scroll, how much it hides, plus a label */
+  --from: 15; --sweep: 330;  /* where the dial starts and how far around it goes, in degrees */
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html, body { overflow-x: clip; }
+html:focus-within { scroll-behavior: smooth; } /* but not till you do something, like not after a reload */
+body {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sky);
+  color: var(--ink);
+  font: 500 1.0625rem/1.35 Fredoka, ui-rounded, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+/* When the window is taller than the street, half of the extra is sky and half is water */
+body::before { content: ""; flex: 1 0 0; }
+
+/* The title is 4.37em wide and as big as it can be with the button next to it, plus some room to
+   spare for another font till ours has loaded. If you make your font size so big that they don't
+   fit then the button goes below that. */
+header {
+  --title: clamp(1.25rem, (100vw - 12.1rem) / 4.37, 2.5rem);
+  display: flex; flex-wrap: wrap; column-gap: .5rem;
+  padding: .75rem 1.125rem .25rem;
+}
+hgroup { flex: 1 0 calc(4.37 * var(--title)); min-width: 0; }
+h1 { position: relative; font-size: var(--title); line-height: 1; }
+h1 svg { position: absolute; left: 3.25em; top: .347em; width: .54em; fill: var(--ink); }
+h1 path { stroke: var(--white); stroke-width: 12; stroke-linecap: round; }
+hgroup p { font-size: clamp(.8125rem, .45 * var(--title), 1.0625rem); } /* as wide as the title or less */
+#new { align-self: start; height: auto; min-height: 2.75rem; white-space: normal; }
+
+/* ---------------------------------- forms --------------------------------- */
+
+input, button, .button {
+  height: 2.75rem;
+  padding: 0 min(.75rem, 3vw);
+  font: inherit; color: inherit;
+  white-space: nowrap;
+  background: var(--white);
+  border: var(--line) solid var(--ink); border-radius: .75rem;
+}
+input { width: 100%; font-size: max(16px, 1.0625rem); text-overflow: ellipsis; } /* iPhones zoom in on anything smaller */
+input::placeholder { color: color-mix(in srgb, var(--ink) 75%, var(--white)); opacity: 1; }
+input:disabled::placeholder { opacity: 0; } /* no "hurry!" if you can't */
+input[aria-invalid=true] { background: #FFE1DA; border-color: var(--alarm); }
+button, .button { /* they stick out by --up, --down is how far they're pushed in, and they rise by
+                     --lift when you point at them */
+  --up: .1875rem; --down: 0rem; --lift: .125rem;
+  position: relative;
+  cursor: pointer; box-shadow: 0 calc(var(--up) - var(--down)) 0 var(--ink); translate: 0 var(--down);
+}
+/* The area that reacts, which includes the front edge, stays put no matter how far they're pushed
+   in. Otherwise they'd move out from under your finger. */
+button::before, .button::before {
+  content: ""; position: absolute; inset: calc(-1 * var(--line) - var(--lift)) 0 calc(-1 * var(--line) - var(--up));
+}
+button::before, .button::before, .picker input { translate: 0 calc(-1 * var(--down)); }
+.button { display: grid; place-items: center; text-decoration: none; }
+@media (hover: hover) { button:hover, .button:hover { --down: calc(-1 * var(--lift)); } }
+button:active, .button:active { --down: var(--up); }
+[disabled], [aria-disabled=true], [disabled] + .picker { /* Safari ignores :disabled + .picker */
+  cursor: default; opacity: .7; -webkit-text-fill-color: var(--ink);
+  background: transparent; border-style: dashed; box-shadow: none; translate: none;
+}
+:focus-visible, .picker:focus-within { /* it goes around the front edge too */
+  outline: .1875rem solid var(--delft); outline-offset: calc(.125rem + var(--up, 0rem));
+}
+
+.field { position: relative; display: flex; flex-wrap: wrap; gap: .5rem; }
+.field + .field { margin-top: .5rem; }
+.field label {
+  width: 100%; margin-bottom: -.3125rem;
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
+}
+.field small { font-size: .8125rem; color: color-mix(in srgb, var(--ink) 75%, var(--glaze)); }
+.gone { display: none; font-weight: 700; color: var(--alarm); }
+.over .gone { display: inline; }
+.field > input { flex: 999 1 11rem; }
+
+/* The icon is just a picture. On top of it is the browser's own picker, see-through and way too
+   big, because in Firefox only part of it can be clicked on. What sticks out of the area above
+   gets clipped. */
+.picker { width: 2.75rem; padding: 0; }
+.picker svg { width: 1.6rem; }
+.picker input {
+  position: absolute; width: 5.5rem; height: 5rem; padding: 0; border: 0; font-size: 8rem;
+  clip-path: inset(calc(1.125rem - var(--lift)) 1.375rem calc(1.125rem - var(--up))); opacity: 0; cursor: inherit;
+}
+.picker input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: inherit; }
+
+/* The slider has a mark in the middle, for a straight line, and a handle that looks like the
+   Dutch road sign for a priority road. Only the handle does anything so that a stray tap next to
+   it can't change the curve. It has a wide see-through border to make it easier to get hold of.
+   (Browsers insist on separate rules for the handle.) */
+#concavity { flex: 0 1 5rem; }
+#bend {
+  flex: 1 1 6rem; margin-right: -.75rem; appearance: none; padding: 0; border: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--ink) 0 0) 50% / .1875rem .9375rem no-repeat,
+    linear-gradient(var(--ink) 0 0) 50% / calc(100% - 1.5rem) .1875rem no-repeat;
+}
+#bend:enabled { cursor: pointer; }
+#bend::-webkit-slider-thumb {
+  appearance: none; width: 2.75rem; height: 2.75rem; rotate: 45deg;
+  pointer-events: auto; cursor: inherit;
+  background: var(--ochre) padding-box;
+  border: .75rem solid transparent; border-radius: .9375rem;
+  box-shadow: inset 0 0 0 var(--line) var(--ink), inset 0 0 0 .3125rem var(--white);
+}
+#bend::-moz-range-thumb {
+  box-sizing: border-box; width: 2.75rem; height: 2.75rem; rotate: 45deg;
+  pointer-events: auto; cursor: inherit;
+  background: var(--ochre) padding-box;
+  border: .75rem solid transparent; border-radius: .9375rem;
+  box-shadow: inset 0 0 0 var(--line) var(--ink), inset 0 0 0 .3125rem var(--white);
+}
+
+/* A speech bubble that points up at the culprit. On a small screen it makes room for itself so
+   that it's not on top of the next field. */
+#oops {
+  position: relative; z-index: 9; flex: 1 0 100%; margin: .5rem 0 .25rem;
+  padding: .5rem .75rem;
+  font-size: .9375rem;
+  background: var(--white);
+  border: var(--line) solid var(--alarm); border-radius: .75rem;
+  box-shadow: 0 .1875rem 0 var(--ink);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap; /* for the line breaks and so you can see it if there's a space too many */
+}
+#oops:empty { display: none; }
+#oops::before {
+  content: ""; position: absolute; top: -.4375rem; left: 1.25rem;
+  width: .75rem; height: .75rem; rotate: 45deg;
+  background: inherit; border: solid var(--alarm); border-width: var(--line) 0 0 var(--line);
+}
+.wrong :is(#vnow, .timer, .gone, #lasts, #plot, #peek) { filter: grayscale(1); opacity: .4; }
+.wrong :is(#dial, .stamp) { filter: grayscale(1) contrast(.3) brightness(1.5); } /* same but not see-through */
+.wrong #plot { pointer-events: none; }
+
+/* --------------------------------- houses --------------------------------- */
+
+main {
+  width: 100%; max-width: calc(2 * var(--half) + 2rem);
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+#klok  { grid-area: klok;  --gable: var(--brick); }
+#terms { /* scroll there and, if it fits, what's above it is in view too */
+  grid-area: terms; --gable: var(--leaf);
+  scroll-margin-top: calc(max(5rem, 100svh - 25.75rem) - var(--strip));
+}
+#terms:target input { animation: look 1.5s; } /* when you hit the button for a new one */
+@keyframes look { 25% { background: var(--sun); } }
+#curve { grid-area: curve; --gable: var(--ochre); }
+
+.house { position: relative; display: flex; flex-direction: column; }
+.gable { position: absolute; left: .4375rem; width: calc(100% - .875rem); overflow: visible; }
+.big, #terms .gable, #curve .gable, .attic { display: none; }
+.floor {
+  position: relative; flex: 1;
+  background: var(--glaze);
+  border: solid var(--ink);
+  border-width: 0 var(--wall) var(--wall);
+  padding: 2.25rem 1.125rem 1.125rem;
+}
+.awning { position: absolute; top: -.25rem; left: -.625rem; width: calc(100% + 1.25rem); height: 2.125rem; }
+
+#sign { /* it hangs under the awning and looks like the board with the price */
+  width: fit-content; margin: .125rem auto .5rem; padding: 0 .625rem;
+  font-size: .9375rem; font-weight: 600; text-align: center;
+  color: var(--white); background: var(--ink);
+  border: var(--line) solid var(--ochre); border-radius: .5rem; box-shadow: 0 0 0 .1875rem var(--ink);
+}
+
+.swing { /* by 9 degrees either way, unless it says otherwise */
+  rotate: calc(1deg * var(--swing, 9) * var(--tock));
+  transition: rotate 1s cubic-bezier(.45, 0, .55, 1);
+}
+
+/* ---------------------------------- clock --------------------------------- */
+
+#klok .gable { top: .4375rem; aspect-ratio: 344 / 290; }
+.tower { /* small enough, within reason, that you can see the buzzer without scrolling */
+  position: relative; container-type: inline-size; margin: 8.5% auto 3.5%;
+  width: min(65%, max(8rem, 100svh - 17.5rem - 12%));
+}
+#dial { display: block; width: 100%; overflow: visible; }
+
+/* Where on the dial something is, from the start, --i: 0, to the end, --i: 1 */
+#prices g, .left, .hand, .stamp { --at: calc(1deg * (var(--from) + var(--sweep) * var(--i))); }
+.left, .hand, .stamp { --i: var(--s); }
+
+.shadow { fill: var(--ink); }
+.rim    { fill: var(--delft); stroke: var(--ink); stroke-width: 4; }
+.seconds { fill: none; stroke: var(--white); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 0 1; }
+.face   { fill: var(--white); }
+.lip    { fill: none; stroke: var(--ink); stroke-width: 4; }
+.left   { /* the time left, as a slice of pie, drawn as a line so thick that it gets to the center */
+  fill: none; stroke: var(--peach); stroke-width: 160;
+  rotate: calc(var(--at) - 90deg);
+  stroke-dasharray: calc(1px * var(--sweep) * (1 - var(--s))) 360px;
+}
+.ticker { rotate: calc(6deg * var(--t)); }
+.sails  { rotate: calc(-6deg * var(--t)); opacity: .5; } /* Dutch windmills turn counterclockwise */
+.hand   { rotate: var(--at); --droop: max(0, 50 * var(--s) - 49); } /* it wilts at the very end */
+.ticker, .sails, .hand { transition: rotate .3s cubic-bezier(.3, 2.6, .5, 1); }
+.hub    { fill: var(--ochre); stroke: var(--ink); stroke-width: 3; }
+
+#prices g { transform: rotate(var(--at)) translateY(-130px) rotate(calc(-1 * var(--at))); }
+#prices text { /* --n is how many characters it is and there's room for 4 at full size */
+  font-size: calc(23px * min(1, 4 / var(--n))); font-weight: 600;
+  text-anchor: middle; dominant-baseline: central; fill: var(--ink);
+}
+.strike { fill: none; stroke: var(--tulip); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 1 2;
+          stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset .4s; }
+.crossed text { opacity: .7; }
+.crossed .strike { stroke-dashoffset: 0; opacity: 1; }
+
+.stamp { /* on the upper or the lower half of the dial, whichever the hand isn't on, i.e., --pole: -1
+            or 1. Its outer edge stays put, so if it takes up two lines then it grows inward. */
+  --pole: clamp(-1, 999 * cos(var(--at)), 1);
+  position: absolute; left: 50%;
+  top: calc(49% + 42% * var(--pole)); /* the dial's shadow is why it's not 50% */
+  translate: -50% calc(-50% - 50% * var(--pole)); rotate: -8deg;
+  padding: .1em .35em;
+  font-size: 16cqi; font-weight: 700; line-height: 1.1; letter-spacing: .02em; text-align: center;
+  color: var(--tulip); background: var(--white);
+  border: .09em solid; border-radius: .25em;
+  box-shadow: 0 0 0 .07em var(--white), 0 0 0 calc(.07em + var(--line)) var(--ink),
+              0 .25rem 0 calc(.07em + var(--line)) var(--ink);
+  visibility: hidden;
+}
+.won .sold, .over .unsold { visibility: visible; animation: stamp .35s cubic-bezier(.3, 0, .4, 1.4); }
+@keyframes stamp { from { scale: 2.4; opacity: 0; } }
+.stamp span { position: absolute; inset: 0; clip-path: inset(50%); overflow: hidden; } /* only for screen readers */
+
+/* ---------------------------------- price --------------------------------- */
+
+.board {
+  position: relative; z-index: 1;
+  container-type: inline-size;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; gap: .375rem;
+  margin: 0 -.375rem;
+  padding: .625rem .625rem .75rem;
+  background: var(--ink); color: var(--white);
+  border-radius: 1rem;
+}
+.board::before { /* gold trim */
+  content: ""; position: absolute; inset: .25rem;
+  border: var(--line) solid var(--ochre); border-radius: .8rem;
+}
+
+/* Each character of a number is a flap, and so are the units. To make it fit, --room is how
+   many flaps wide it is, where units count as 3 at most. */
+.flaps { --size: clamp(.78rem, 4.15cqi, .9375rem); display: inline-flex; }
+.flaps span {
+  --flap: linear-gradient(#3A4C8C 49%, var(--ink) 49% 51.5%, #2E3E7B 51.5%);
+  --em: min(var(--size), 100cqi / var(--room) / .75);
+  position: relative; flex: none;
+  display: grid; place-items: center;
+  min-width: calc(.32 * var(--em)); /* in case the units are just a space */
+  max-width: calc(2.2 * var(--em)); height: calc(1.14 * var(--em));
+  margin: 0 max(.5px, .02 * var(--em)); padding: 0 calc(.07 * var(--em));
+  font-size: calc(var(--shrink) * var(--em)); font-weight: 600; line-height: 1.1; text-align: center;
+  overflow-wrap: anywhere; text-wrap: balance;
+  background: var(--flap); border-radius: calc(.1 * var(--em));
+}
+.flaps span:empty { display: none; }
+.flaps [data-digit=true] { width: calc(.7 * var(--em)); padding: 0; }
+
+/* A flap flips by having the top half of the old character fall down, and then the bottom
+   half get covered, revealing the new character */
+.flaps span::before, .flaps span::after {
+  content: attr(data-was);
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  background: var(--flap); border-radius: inherit;
+}
+.flaps span::before { clip-path: inset(0 0 50%); animation: fall .11s ease-in both; }
+.flaps span::after  { clip-path: inset(50% 0 0); animation: cover .11s .11s ease-out both; }
+@keyframes fall  { to { scale: 1 0; } }
+@keyframes cover { to { clip-path: inset(100% 0 0); } }
+
+#vnow { --size: 3.8rem; grid-column: 1 / -1; align-items: center; height: 4.4rem; }
+.timer { /* if it doesn't fit on one line then the label goes on top */
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .125rem .25rem;
+  font-size: clamp(.7rem, 3.9cqi, .8125rem);
+}
+.timer[aria-hidden=true] { opacity: .62; }
+/* In an amount of time, each number is one flap, with room for two digits so that nothing moves
+   when 10 turns into 9. The units are painted on the board, thin spaces and all. */
+.timer [data-digit=true] { width: auto; min-width: calc(1.35 * var(--em)); font-size: var(--em); }
+.timer [data-digit=true], .timer [data-digit=true]::before, .timer [data-digit=true]::after {
+  place-items: center end; padding-right: calc(.07 * var(--em));
+}
+.timer [data-digit=false] { --flap: none; padding: 0; white-space: pre; }
+.timer [data-digit=false]::before, .timer [data-digit=false]::after { display: none; }
+
+#klok .floor {
+  margin-top: -1rem; padding-top: 1.875rem; /* so nothing shows behind the board's corners */
+  padding-bottom: 0; border-bottom: 0; /* because it goes on below that */
+  /* When you scroll there, you also get what's below it, and the first thing to give up its place
+     is the buzzer */
+  scroll-margin: calc(-6rem - var(--strip)) 0 var(--give);
+}
+#buzz {
+  display: flex; flex-wrap: wrap; justify-content: center; align-content: center; align-items: baseline; column-gap: .5rem;
+  width: 100%; height: 3.75rem; padding: 0 .25rem; margin-bottom: .375rem; border-radius: 1rem;
+  font-size: 1.875rem; font-weight: 700; line-height: 1.1;
+}
+#buzz small { font-size: max(1.1875rem, 18.7px); } /* any smaller and white on this red is hard to read */
+#buzz:not(:disabled, [aria-disabled=true]) {
+  --up: .375rem;
+  color: var(--white); background: var(--tulip);
+  box-shadow: inset 0 .1875rem 0 #FF8B76, 0 calc(var(--up) - var(--down)) 0 var(--ink);
+}
+#klok .field { margin-top: .75rem; }
+#hero { height: 3.25rem; font-size: clamp(16px, 5.6vw, 1.375rem); font-weight: 600; }
+#hero::placeholder { font-weight: 500; }
+#undo { flex: 1 0 auto; } /* on a tiny screen it goes on the next line */
+#klok .floor > p { margin-top: .75rem; font-size: .9375rem; text-wrap: balance; }
+.give { /* looks like part of the clock house */
+  position: relative; z-index: 1;
+  display: flex; flex-wrap: wrap; gap: .5rem;
+  padding: .5rem 1.125rem 1rem;
+  background: var(--glaze); border: solid var(--ink); border-width: 0 var(--wall) var(--wall);
+}
+@media (18.75em <= width < 45em) { /* if there's enough room to put the buttons side by side */
+  :root { --give: 4.5rem; --strip: 6.75rem; scroll-padding-top: var(--strip); }
+  .give { position: sticky; top: 0; }
+}
+.give button {
+  display: grid; place-items: center;
+  flex: 1 0 6.75rem; height: auto; min-height: 2.75rem; padding: 0 .5rem;
+  white-space: normal; text-wrap: balance; line-height: 1.1;
+  scroll-margin: calc(6rem - var(--strip)) 0 4.25rem; /* when you get to the first one, so do the text above and the button below */
+}
+.news .give button:enabled { background: var(--ochre); }
+.give button:disabled { pointer-events: none; } /* so that .give gets the click */
+.give span { grid-area: 1 / 1; }
+#copy .done { font-size: .9375rem; } /* it takes up two lines */
+[data-done=true] .todo, :not([data-done=true]) > .done { visibility: hidden; }
+
+/* ---------------------------------- curve --------------------------------- */
+
+#plot { margin-top: calc(24% + .75rem); touch-action: pan-y; cursor: crosshair; } /* room for the flag */
+#plot svg { display: block; width: 100%; overflow: visible; pointer-events: none; }
+.hill { fill: var(--meadow); }
+.road, .sea { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.sea  { stroke-width: 1.5; opacity: .35; }
+.flag path { fill: var(--leaf); stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.flag.vfin path { fill: var(--tulip); }
+text.vfin { text-anchor: end; }
+#plot text { font-size: 15px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--glaze); stroke-width: 5; stroke-linejoin: round; }
+.peek path { stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 1 4; stroke-linecap: round; }
+.peek circle { fill: var(--delft); stroke: var(--white); stroke-width: 2; }
+#peek { /* two lines, plus a third one on top of the padding for when there are lots of decimal places */
+  container-type: inline-size; margin: .375rem 0 -1.125rem; min-height: 3.75em;
+  font-size: .9375rem; line-height: 1.25;
+}
+#peek span { /* right below the dot, or as close to that as possible without sticking out */
+  display: block; width: max-content; max-width: 100%; text-align: center;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  translate: clamp(0cqi, 100cqi * var(--x) - 50%, 100cqi - 100%);
+}
+
+/* ----------------------------------- sky ---------------------------------- */
+
+.sky { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
+.sky::before {
+  content: ""; position: absolute; top: -1.5rem; right: max(-1.5rem, 50% - 38rem);
+  width: 9rem; height: 9rem; border-radius: 50%; background: var(--sun);
+}
+.sky svg { position: absolute; }
+.sky svg:nth-child(1) { width: 11rem; top: 7.5rem; right: 62%; }
+.sky svg:nth-child(2) { width: 7rem;  top: 12.5rem; left: 90%; }
+.sky svg:nth-child(3) { display: none; }
+.sky svg:nth-child(4) { width: 5rem;  top: 5.75rem; right: -1rem; }
+
+/* ---------------------------------- canal --------------------------------- */
+
+footer {
+  --side: max(1rem, 50% - var(--half)); /* how much room there is on either side of the houses */
+  position: relative;
+  flex: 1 0 9rem;
+  background:
+    linear-gradient(var(--ink) .1875rem, var(--stone) .1875rem 1.5rem, var(--ink) 1.5rem 1.6875rem, transparent 1.6875rem),
+    url(waves.svg) 50% 1.875rem / 16.25rem auto,
+    var(--water);
+  text-align: center; font-size: .9375rem;
+}
+footer::before { /* more of the city, in the haze */
+  content: ""; position: absolute; z-index: -1; inset: auto 0 100%; height: 18.75rem;
+  background: url(skyline.svg) repeat-x calc(50% + 25.25rem) / 58.75rem 100%;
+}
+footer p {
+  position: absolute; inset: auto 0 .625rem; text-wrap: balance;
+  text-shadow: 0 0 .375rem var(--water), 0 0 .375rem var(--water), 0 0 .375rem var(--water), 0 0 .375rem var(--water);
+}
+footer a { white-space: nowrap; color: inherit; border-radius: .25rem; outline-color: var(--ink) !important; } /* blue on blue is no good */
+.boot {
+  position: absolute; width: 9rem; top: .25rem;
+  left: calc(var(--side) + var(--s) * (100% - 9rem - 2 * var(--side)));
+  overflow: visible; --swing: 1.5;
+}
+
+/* The quay, or kade in Dutch, to the left (links) and right (rechts) of the houses. The things on
+   it wrap around to the next line if they don't fit, and that line is hidden, so nothing gets cut
+   off by the edge of the window. That works because each of them is as tall as the whole container. */
+.kade {
+  position: absolute; bottom: calc(100% - 1.25rem); width: var(--side); height: 20.625rem; overflow: hidden;
+  display: flex; flex-wrap: wrap;
+}
+.kade::before { content: ""; height: 100%; }
+.kade svg { flex: none; height: 100%; }
+.links  { left: 0; flex-direction: row-reverse; }
+.rechts { right: 0; }
+
+/* --------------------------------- petals --------------------------------- */
+
+#petals { position: fixed; inset: 0; z-index: 8; overflow: hidden; pointer-events: none; }
+#petals i {
+  position: absolute; top: -3rem; left: calc(100% * var(--x));
+  width: 1.1rem; height: 1.5rem; border-radius: 90% 10% 90% 10%;
+  border: var(--line) solid var(--ink); background: var(--c);
+  visibility: hidden;
+}
+.won #petals i { animation: petal calc(2.2s + 2s * var(--z)) calc(.8s * var(--y)) ease-in; }
+@keyframes petal {
+  from { visibility: visible; }
+  to { visibility: visible; translate: calc(14rem * (var(--y) - .5)) 110vh; rotate: calc(900deg * (var(--z) - .5)); }
+}
+
+/* ------------------------------ bigger screens ---------------------------- */
+
+/* The widths of the screens here are in ems so that if you make your browser's font size
+   bigger then you get the layout for a smaller screen. */
+
+/* A wider house, with the clock on top and, below that, the terms and the curve side by side */
+@media (min-width: 45em) {
+  :root { --half: 20.25rem; }
+  header { position: absolute; z-index: 2; inset: 0 0 auto; }
+  main { margin-top: .5rem; display: grid; grid-template: "klok klok" "terms curve" / 1fr 1fr; }
+  .small { display: none; }
+  .big { display: inline; }
+  #klok .gable { height: 26.5rem; }
+  .tower { width: 21rem; margin: 2.75rem auto .75rem; }
+
+  .board { padding: .875rem 1rem; border-radius: 1.25rem; }
+  .board::before { inset: .3125rem; border-radius: 1rem; }
+  #vnow { --size: 5rem; height: 5.75rem; }
+  .timer { font-size: .9375rem; }
+  .timer .flaps { --size: 1.25rem; }
+
+  #klok .floor {
+    display: grid; grid-template: auto auto minmax(3.125rem, auto) / 9.5rem minmax(0, 1fr);
+    gap: .625rem 1rem; align-items: center;
+    padding-bottom: 1.125rem; border-bottom: var(--wall) solid var(--ink); scroll-margin: 0;
+  }
+  #buzz { grid-row: span 2; align-self: stretch; height: auto; font-size: 2.125rem; border-radius: 1.25rem; }
+  #klok .field { margin: 0; align-items: center; }
+  #klok .field label { width: 3.5rem; margin: 0; }
+  #hero { font-size: 1.75rem; }
+  .give { /* in the lower left corner of that */
+    grid-area: klok; align-self: end; width: 9.5rem; margin: calc(1.125rem + var(--wall));
+    padding: 0; border: 0; background: none;
+  }
+  #send { display: none; }
+  #klok .floor > p { grid-column: 2; margin: .375rem 0 0; font-size: .875rem; }
+
+  #curve { margin-left: calc(-1 * var(--wall)); }
+  .sky svg:nth-child(2) { width: 8rem; top: 4.5rem; left: 88%; }
+  .sky svg:nth-child(3) { display: block; width: 7rem; top: 11rem; left: 2%; }
+  .sky svg:nth-child(4) { width: 6rem; top: 9.5rem; right: .25rem; }
+
+  /* Here the only thing below the bubble is the text next to the copy button */
+  #klok #oops { position: absolute; top: 100%; left: 4rem; right: 0; }
+  header #oops { position: absolute; top: 100%; margin-right: 1.125rem; }
+}
+
+@media (45em <= width < 62.5em) { /* the awnings meet in the middle, and both houses are equally tall */
+  .awning { width: calc(100% + .75rem); }
+  #curve .awning { left: -.1875rem; }
+  #terms .floor { display: flex; flex-direction: column; justify-content: space-between; }
+}
+
+/* A phone on its side. Everything's smaller so that the buzzer isn't off the screen. */
+@media (45em <= width < 62.5em) and (max-height: 30em) {
+  .tower { width: 7rem; margin: 1.125rem auto .375rem; }
+  .board { padding: .5rem 1rem .625rem; }
+  #vnow { --size: 3.5rem; height: 4rem; }
+}
+
+/* The whole street, which is 80 rems wide and 51 rems tall, including the sky and water */
+@media (min-width: 62.5em) {
+  :root { font-size: max(87.5%, min(100vw / 80, 100vh / 51)); --half: 36.875rem; }
+  main {
+    align-items: end;
+    grid-template: "terms klok curve" / max(17rem, 24%) minmax(0, 1fr) max(17rem, 24%);
+  }
+  header { inset: 0 max(1rem, 50% - var(--half)) auto; --title: 3.625rem; }
+
+  #terms { margin-right: calc(-1 * var(--wall)); }
+  #terms .gable, #curve .gable, .attic { display: block; }
+  #terms .gable, #curve .gable { position: relative; height: 10rem; }
+  .attic { position: absolute; width: 7.5rem; left: calc(50% - 3.75rem); overflow: visible; }
+  #terms .attic { top: 1.375rem; }
+  #curve .attic { top: 2.875rem; }
+
+  #klok .gable { height: 24rem; }
+  .tower { width: 19rem; margin: 2.125rem auto .375rem; }
+  #hero { font-size: min(1.75rem, 2.2vw); } /* any bigger and "your name here, hurry!" wouldn't fit */
+
+  footer { flex-basis: 6.5rem; }
+  .sky svg:nth-child(4) { top: 5.5rem; right: calc(50% - 24rem); }
+
+  /* Here the bubble goes on top of the plot or, for the terms, on top of the house with the
+     clock, pointing left. Whatever it covers there is grayed out anyway. */
+  #curve #oops { position: absolute; top: 100%; left: 0; right: 0; }
+  #terms #oops { /* centered on the field, so a long one doesn't get all the way down to the footer */
+    position: absolute; bottom: 1.375rem; translate: 0 50%; left: calc(100% + 1.75rem);
+    width: 10.5rem; margin: 0;
+  }
+  #terms #oops::before { top: calc(50% - .375rem); left: -.4375rem; rotate: -45deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    transition: none !important; animation: none !important; scroll-behavior: auto !important;
+  }
+  .swing { rotate: none; }
+  .flaps span::before, .flaps span::after { display: none; }
+}

@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "quals": "node --test \"quals/*.qual.mjs\"",
+    "images": "node images/draw.mjs images",
+    "serve": "python3 -m http.server 8123"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

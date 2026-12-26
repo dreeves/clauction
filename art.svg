@@ -1,0 +1,240 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<!-- The drawings, to be used like <use href="art.svg#tulip"/>. Most of the colors are custom
+     properties, the ones at the top of clauction.css. -->
+
+<!-- ================================= gables ================================== -->
+
+<!-- These stretch to fit their house, so their outlines are non-scaling. They have the
+     classic white trim, namely a fat ink line with a white line on top of it. The paths go
+     all the way to the sides of the viewBox so half of the fat line sticks out there. -->
+
+<!-- Bell gable. In Dutch it's a klokgevel, where klok means both bell and clock. -->
+<symbol id="klokgevel" viewBox="0 0 560 400" preserveAspectRatio="none" style="overflow:visible">
+  <path id="klokgevel-line" vector-effect="non-scaling-stroke"
+        d="M0 400 V263 C1 217 56 231 69 159 C74 115 93 89 130 85 V57 H159 C184 18 231 0 280 0
+           S376 18 401 57 H430 V85 C467 89 486 115 491 159 C504 231 559 217 560 263 V400"
+        style="fill:var(--gable);stroke:var(--trim, var(--ink));stroke-width:var(--pen, .875rem);stroke-linejoin:round"/>
+  <use href="#klokgevel-line" style="--gable:none;--trim:var(--white);--pen:.5rem"/>
+  <path vector-effect="non-scaling-stroke"
+        d="M65 241 h16 M71 248 h16 M34 321 h16 M40 328 h16 M91 341 h16 M97 348 h16 M194 47 h16 M200 54 h16
+           M467 241 h16 M473 248 h16 M483 321 h16 M489 328 h16 M444 347 h16 M450 354 h16 M331 41 h16 M337 48 h16"
+        style="fill:none;stroke:var(--ink);stroke-width:.16rem;stroke-linecap:round;opacity:.22"/>
+</symbol>
+
+<!-- A simpler bell gable for small screens, where the clock takes up most of it -->
+<symbol id="klokgeveltje" viewBox="0 0 344 290" preserveAspectRatio="none" style="overflow:visible">
+  <path id="klokgeveltje-line" vector-effect="non-scaling-stroke"
+        d="M0 290 V244 C0 204 34 206 34 146 C34 60 96 0 172 0 S310 60 310 146 C310 206 344 204 344 244 V290"
+        style="fill:var(--gable);stroke:var(--trim, var(--ink));stroke-width:var(--pen, .875rem);stroke-linejoin:round"/>
+  <use href="#klokgeveltje-line" style="--gable:none;--trim:var(--white);--pen:.5rem"/>
+  <path vector-effect="non-scaling-stroke"
+        d="M20 246 h14 M26 253 h14 M52 262 h14 M58 269 h14 M302 240 h14 M308 247 h14 M276 264 h14 M282 271 h14"
+        style="fill:none;stroke:var(--ink);stroke-width:.16rem;stroke-linecap:round;opacity:.22"/>
+</symbol>
+
+<!-- Step gable, or trapgevel -->
+<symbol id="trapgevel" viewBox="0 0 300 160" preserveAspectRatio="none" style="overflow:visible">
+  <path id="trapgevel-line" vector-effect="non-scaling-stroke"
+        d="M0 160 V126 H39 V96 H77 V66 H112 V34 H188 V66 H223 V96 H261 V126 H300 V160"
+        style="fill:var(--gable);stroke:var(--trim, var(--ink));stroke-width:var(--pen, .875rem);stroke-linejoin:round"/>
+  <use href="#trapgevel-line" style="--gable:none;--trim:var(--white);--pen:.5rem"/>
+  <path vector-effect="non-scaling-stroke"
+        d="M54 144 h16 M60 151 h16 M98 116 h16 M104 123 h16 M182 112 h16 M188 119 h16 M226 140 h16 M232 147 h16"
+        style="fill:none;stroke:var(--ink);stroke-width:.16rem;stroke-linecap:round;opacity:.22"/>
+</symbol>
+
+<!-- Neck gable, or halsgevel -->
+<symbol id="halsgevel" viewBox="0 0 300 160" preserveAspectRatio="none" style="overflow:visible">
+  <path id="halsgevel-line" vector-effect="non-scaling-stroke"
+        d="M0 160 V138 C35 138 74 122 77 84 C77 72 83 66 93 66 V38 L150 12 L207 38 V66
+           C217 66 223 72 223 84 C226 122 265 138 300 138 V160"
+        style="fill:var(--gable);stroke:var(--trim, var(--ink));stroke-width:var(--pen, .875rem);stroke-linejoin:round"/>
+  <use href="#halsgevel-line" style="--gable:none;--trim:var(--white);--pen:.5rem"/>
+  <path vector-effect="non-scaling-stroke"
+        d="M39 150 h16 M45 157 h16 M234 148 h16 M240 155 h16 M91 122 h16 M97 129 h16 M188 124 h16 M194 131 h16"
+        style="fill:none;stroke:var(--ink);stroke-width:.16rem;stroke-linecap:round;opacity:.22"/>
+</symbol>
+
+<!-- A striped awning, to hang above the ground floor -->
+<symbol id="awning" viewBox="0 0 300 36" preserveAspectRatio="none">
+  <g style="stroke:var(--ink);stroke-linejoin:round;stroke-width:.17rem">
+    <g style="fill:var(--gable)">
+      <path id="flounce" d="M1.5 1.5 V21 a13.5 13 0 0 0 27 0 V1.5 Z" vector-effect="non-scaling-stroke"/>
+      <use href="#flounce" x="54"/><use href="#flounce" x="108"/><use href="#flounce" x="162"/>
+      <use href="#flounce" x="216"/><use href="#flounce" x="270"/>
+    </g>
+    <g style="fill:var(--white)">
+      <use href="#flounce" x="27"/><use href="#flounce" x="81"/><use href="#flounce" x="135"/>
+      <use href="#flounce" x="189"/><use href="#flounce" x="243"/>
+    </g>
+  </g>
+</symbol>
+
+<!-- ================================ the clock ================================ -->
+
+<!-- One sail of a windmill, pointing up from the hub at the origin -->
+<g id="sail" style="stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round">
+  <path d="M2 -30 H25 V-98 H2 Z" style="fill:var(--white)"/>
+  <path d="M13.5 -30 V-98 M2 -47 H25 M2 -64 H25 M2 -81 H25" style="stroke-width:1.8"/>
+  <path d="M0 0 V-103" style="stroke-width:6.5"/>
+</g>
+
+<!-- A tulip, growing up from the origin, 76 tall. Its head droops as the droop
+     property goes from 0 to 1. -->
+<g id="tulip" style="stroke:var(--ink);stroke-width:3;stroke-linejoin:round;stroke-linecap:round">
+  <path d="M0 0 V-48" style="stroke-width:8"/>
+  <path d="M0 0 V-48" style="stroke:var(--leaf);stroke-width:3"/>
+  <path d="M0 -3 C-3 -16 -14 -20 -17 -36 C-6 -33 1 -22 0 -3 Z" style="fill:var(--leaf)"/>
+  <path d="M0 -3 C3 -12 12 -15 16 -28 C6 -27 -1 -18 0 -3 Z" style="fill:var(--leaf)"/>
+  <path d="M-14 -72 C-16 -54 -10 -45 0 -45 S16 -54 14 -72 L7 -64 L0 -76 L-7 -64 Z"
+        style="fill:var(--petal, var(--tulip));transform-origin:0 -46px;rotate:calc(75deg * var(--droop, 0))"/>
+</g>
+
+<!-- ============================== in the gables ============================== -->
+
+<!-- The last pie, hanging from the hoist beam. The rope's pivot is the origin. -->
+<g id="pie" style="stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round">
+  <path d="M0 0 V22 M0 22 L-23 46 M0 22 L23 46" style="fill:none;stroke-width:2.5"/>
+  <circle cy="22" r="3.5" style="fill:var(--ochre);stroke-width:2.2"/>
+  <path d="M-24 50 L-18 66 H18 L24 50 Z" style="fill:var(--delft)"/>
+  <path d="M-24 48 C-22 32 -12 28 0 28 S22 32 24 48 Z" style="fill:var(--ochre)"/>
+  <path d="M-8 39 L-6 35 M0 38 V34 M8 39 L6 35" style="fill:none;stroke-width:2.5"/>
+  <path d="M-28 48 C-28 43 -21 43 -20 47 C-19 43 -11 43 -10 47 C-9 43 -1 43 0 47
+           C1 43 9 43 10 47 C11 43 19 43 20 47 C21 43 28 43 28 48 C28 54 21 54 20 50
+           C19 54 11 54 10 50 C9 54 1 54 0 50 C-1 54 -9 54 -10 50 C-11 54 -19 54 -20 50
+           C-21 54 -28 54 -28 48 Z" style="fill:var(--oranje);stroke-width:2.5"/>
+</g>
+
+<!-- Hoist beam, as canal houses have for getting furniture in through the windows. Seen from
+     the front, with its hook at the origin. -->
+<g id="beam" style="stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round">
+  <path d="M-8 -20 H8 V-5 H-8 Z" style="fill:var(--white)"/>
+  <circle r="3.5" cy="-2" style="fill:var(--ink)"/>
+</g>
+
+<!-- A window, 64 by 74, around the origin, and its sill -->
+<g id="window" style="stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round">
+  <path d="M-32 36 V-14 C-32 -32 -14 -38 0 -38 S32 -32 32 -14 V36 Z" style="fill:var(--white)"/>
+  <path d="M-25 34 V-13 C-25 -26 -11 -31 0 -31 S25 -26 25 -13 V34 Z" style="fill:var(--lit)"/>
+  <path d="M0 -31 V34 M-25 -6 H25" style="stroke-width:6"/>
+  <path d="M0 -31 V34 M-25 -6 H25" style="stroke:var(--white);stroke-width:2.5"/>
+</g>
+<g id="sill" style="stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round">
+  <path d="M-38 34 H38 V42 H-38 Z" style="fill:var(--white)"/>
+</g>
+
+<!-- The cat in the window, sitting on y=34. The tail is separate because it swings. -->
+<g id="cat" style="fill:var(--ink)">
+  <path d="M-13 34 C-15 18 -10 8 -7 3 C-12 -1 -13 -7 -12 -20 L-5 -14 H5 L12 -20
+           C13 -7 12 -1 7 3 C10 8 15 18 13 34 Z"/>
+  <path d="M-7 -6 C-6 -9 -3 -9 -2 -6 C-3 -4 -6 -4 -7 -6 Z M2 -6 C3 -9 6 -9 7 -6 C6 -4 3 -4 2 -6 Z"
+        style="fill:var(--ochre)"/>
+</g>
+<path id="tail" d="M0 0 C1 10 -1 18 0 25 S9 33 9 25"
+      style="fill:none;stroke:var(--ink);stroke-width:5.5;stroke-linecap:round"/>
+
+<!-- ================================ in the forms ============================= -->
+
+<!-- Tear-off calendar with a clock on it, 24 by 24 -->
+<g id="calendar" style="stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round">
+  <path d="M3 5 H21 V21 H3 Z" style="fill:var(--white)"/>
+  <path d="M3 5 H21 V10 H3 Z" style="fill:var(--tulip)"/>
+  <path d="M8 2.5 V6 M16 2.5 V6" style="fill:none"/>
+  <path d="M12 12.5 V15.8 L14.4 17.4" style="fill:none"/>
+</g>
+
+<!-- A bicycle heading right, wheels touching y=0, centered on x=0. It's a proper Dutch
+     omafiets with a crate of tulips on the front. When drawing it bigger, set the pen
+     property to less than 1 so that its lines are as thick as everything else's. -->
+<g id="fiets" style="stroke:var(--ink);stroke-width:calc(2.4px * var(--pen, 1));stroke-linecap:round;stroke-linejoin:round;fill:none">
+  <g style="fill:var(--white)"><circle cx="-13" cy="-9" r="8.6"/><circle cx="14" cy="-9" r="8.6"/></g>
+  <path d="M-13 -9 H-1 L9 -25 M-1 -9 L-7 -24 M-13 -9 L-7 -22" style="stroke-width:calc(3px * var(--pen, 1))"/>
+  <path d="M14 -9 L9 -29 H4" style="stroke-width:calc(3px * var(--pen, 1))"/>
+  <path d="M-12 -26 H-3" style="stroke-width:4.4"/>
+  <circle cx="-1" cy="-9" r="2.6" style="fill:var(--ochre);stroke-width:calc(1.8px * var(--pen, 1))"/>
+  <path d="M13 -27 C12 -31 13 -33 13 -35 M18 -27 C18 -31 19 -33 20 -34" style="stroke:var(--leaf);stroke-width:2"/>
+  <circle cx="13" cy="-36" r="3" style="fill:var(--tulip);stroke-width:calc(1.6px * var(--pen, 1))"/>
+  <circle cx="20.5" cy="-35" r="3" style="fill:var(--ochre);stroke-width:calc(1.6px * var(--pen, 1))"/>
+  <path d="M10.5 -28 H23 L21.5 -19 H12 Z" style="fill:var(--oranje);stroke-width:calc(2px * var(--pen, 1))"/>
+</g>
+
+<!-- ================================ on the quay ============================== -->
+
+<!-- Amsterdammertje: a bollard with the three crosses of Amsterdam. Stands on y=0. -->
+<g id="paaltje" style="stroke:var(--ink);stroke-width:3;stroke-linejoin:round;stroke-linecap:round">
+  <path d="M-10 0 L-8 -50 C-8 -60 8 -60 8 -50 L10 0 Z" style="fill:#C2452D"/>
+  <path d="M-3 -46 L3 -40 M3 -46 L-3 -40 M-3 -34 L3 -28 M3 -34 L-3 -28 M-3 -22 L3 -16 M3 -22 L-3 -16"
+        style="stroke:var(--white);stroke-width:2.2"/>
+</g>
+
+<!-- A pot of tulips, standing on y=0, 92 tall -->
+<g id="pot" style="stroke:var(--ink);stroke-width:3;stroke-linejoin:round">
+  <use href="#tulip" transform="translate(-9 -20) rotate(-14) scale(.86)" style="--petal:var(--ochre)"/>
+  <use href="#tulip" transform="translate(9 -20) rotate(14) scale(.86)" style="--petal:var(--pink)"/>
+  <use href="#tulip" transform="translate(0 -20) scale(.95)"/>
+  <path d="M-20 -24 L-15 0 H15 L20 -24 Z" style="fill:var(--white)"/>
+  <path d="M-24 -32 H24 V-22 H-24 Z" style="fill:var(--delft)"/>
+  <path d="M-11 -11 Q-5.5 -16 0 -11 T11 -11" style="fill:none;stroke:var(--delft)"/>
+</g>
+
+<!-- A lamp post, standing on y=0, 237 tall -->
+<g id="lantern" style="stroke:var(--ink);stroke-width:3;stroke-linejoin:round;stroke-linecap:round">
+  <path d="M-4 -30 V-168 H4 V-30 Z" style="fill:var(--delft)"/>
+  <path d="M-14 0 L-9 -30 H9 L14 0 Z" style="fill:var(--delft)"/>
+  <path d="M-9 -112 H9" style="stroke-width:6"/>
+  <path d="M-9 -168 L-19 -212 H19 L9 -168 Z" style="fill:var(--lit)"/>
+  <path d="M0 -168 V-212" style="stroke-width:2"/>
+  <path d="M-23 -212 H23 L10 -228 H-10 Z" style="fill:var(--delft)"/>
+  <circle cy="-232" r="5" style="fill:var(--ochre)"/>
+</g>
+
+<!-- An elm, standing on y=0, 271 tall -->
+<g id="elm" style="stroke:var(--ink);stroke-width:3;stroke-linejoin:round;stroke-linecap:round">
+  <path d="M-9 0 C-5 -40 -6 -80 -6 -140 H7 C7 -80 7 -40 11 0 Z" style="fill:#A8643C"/>
+  <path d="M-30 -110 C-66 -106 -88 -138 -70 -166 C-96 -190 -80 -232 -46 -234
+           C-40 -272 10 -284 30 -256 C64 -262 88 -232 74 -204 C102 -182 86 -138 56 -134
+           C46 -106 8 -100 -4 -116 C-12 -106 -22 -106 -30 -110 Z" style="fill:var(--leaf)"/>
+  <path d="M-44 -166 C-40 -156 -28 -156 -24 -164 M20 -214 C24 -204 36 -204 40 -212
+           M14 -152 C18 -142 30 -142 34 -150 M-34 -212 C-30 -202 -18 -202 -14 -210" style="fill:none"/>
+  <path d="M0 -140 V-112 M0 -122 L14 -134" style="fill:none"/>
+</g>
+
+<!-- A gull, standing on y=0 -->
+<g id="gull" style="stroke:var(--ink);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round">
+  <path d="M-2 -8 V0 M4 -8 V0" style="stroke:var(--oranje)"/>
+  <path d="M-22 -14 C-12 -8 -4 -6 4 -8 C14 -10 16 -18 14 -26 C13 -34 3 -34 3 -26 C3 -20 -6 -20 -22 -14 Z" style="fill:var(--white)"/>
+  <path d="M-22 -14 C-14 -20 -4 -21 1 -18 C-2 -12 -10 -11 -22 -14 Z" style="fill:#B9C4D6"/>
+  <path d="M14 -28 L22 -25.5 L14 -23.5 Z" style="fill:var(--oranje)"/>
+  <circle cx="9" cy="-27.5" r="1.3" style="fill:var(--ink);stroke:none"/>
+</g>
+
+<!-- ================================ in the canal ============================= -->
+
+<!-- A barge full of flowers, floating at y=0 -->
+<g id="boot" style="stroke:var(--ink);stroke-width:3;stroke-linejoin:round;stroke-linecap:round">
+  <path d="M-66 -24 L-70 -58" style="fill:none"/>
+  <g style="stroke-width:2.2"><path d="M-70 -58 L-44 -61 L-42 -43 L-68 -40 Z" style="fill:var(--white)"/>
+    <path d="M-70 -58 L-44 -61 L-43.3 -55 L-69.3 -52 Z" style="fill:var(--tulip)"/>
+    <path d="M-68.7 -46 L-42.7 -49 L-42 -43 L-68 -40 Z" style="fill:var(--delft)"/></g>
+  <path d="M-40 -20 V-40 H-8 V-20 Z" style="fill:var(--white)"/>
+  <path d="M-44 -46 H-4 V-39 H-44 Z" style="fill:var(--tulip)"/>
+  <path d="M-33 -34 H-27 V-27 H-33 Z M-21 -34 H-15 V-27 H-21 Z" style="fill:var(--lit);stroke-width:2"/>
+  <g style="stroke-width:2.2">
+    <circle cx="6" cy="-25" r="6" style="fill:var(--tulip)"/><circle cx="16" cy="-28" r="6" style="fill:var(--ochre)"/>
+    <circle cx="27" cy="-25" r="6" style="fill:var(--pink)"/><circle cx="37" cy="-28" r="6" style="fill:var(--white)"/>
+    <circle cx="55" cy="-25" r="6" style="fill:var(--tulip)"/><circle cx="46" cy="-25" r="6" style="fill:var(--oranje)"/>
+  </g>
+  <path d="M-74 -26 C-66 -20 -58 -20 -48 -20 H52 C62 -20 68 -22 74 -28 C74 -12 66 4 52 6 H-52 C-66 4 -74 -10 -74 -26 Z" style="fill:var(--leaf)"/>
+  <path d="M-68 -12 C-40 -8 40 -8 68 -13" style="fill:none;stroke:var(--white);stroke-width:2.5"/>
+</g>
+
+<!-- ================================= in the sky ============================== -->
+
+<!-- Gulls in the distance -->
+<path id="gulls" d="M10 30 q9 -9 15 0 q7 -9 15 0 M52 14 q7 -7 12 0 q6 -7 12 0 M70 40 q6 -6 10 0 q5 -6 10 0"
+      style="fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"/>
+
+<!-- 120 by 50 -->
+<path id="cloud" d="M20 46 C4 46 2 26 20 25 C22 10 44 6 52 18 C62 8 82 12 84 26 C104 22 110 46 92 46 Z"
+      style="fill:var(--cloud)"/>
+</svg>
