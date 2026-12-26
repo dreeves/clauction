@@ -51,7 +51,7 @@ Notes from the 2026-12-25 rewrite, by Opus 5.6:
 
 **Running it.** `npm install`, and `npx playwright install` for the browsers, once. The app itself has no dependencies and no build step.
 * `npm run serve`, then http://localhost:8123. Opening index.html as a file doesn't work because browsers don't load modules that way.
-* `npm run quals`, or `BROWSERS=webkit npm run quals` for just one engine. Firefox takes minutes. `node --test quals/blerp.qual.mjs` takes no time.
+* `npm run quals`, or `BROWSERS=webkit npm run quals` for just one engine. Firefox takes minutes. `node --test quals/blerp.qual.mjs` takes no time. If a qual took more than a minute and then failed, the computer was probably just too busy. Try only that one: `node --test --test-name-pattern='the price is right' quals/page.qual.mjs`
 * `npm run images` redraws the icons and the link preview, which is a picture of the actual page. So redo it whenever the looks change. If you forget, there's a qual that says so.
 
 **What's where.** The vocabulary (`tini`, `vfin`, `hero`, ...) is defined at the top of blerp.js, which has the math and the notation and knows nothing about web pages. clauction.js puts a clauction on the page. art.svg has the drawings, clauction.css makes a street out of them.
@@ -61,7 +61,7 @@ Notes from the 2026-12-25 rewrite, by Opus 5.6:
 * What's typed goes in `params` as is, even if it makes no sense, except that datetimes get translated to Zulu. Then `clauction(params)` crashes with a message and the names of the fields to blame. Those crashes are the validation. There isn't any other, except that a win without a name can't be copied or sent. If you try anyway, or hit Enter in that field, then the browser itself says that there has to be one.
 * If there's nothing in the URL you get the defaults. If anything's missing, even just `&hero=`, that's a mistake like any other. That's how you can tell that a link got cut off.
 * The scenery moves by way of three custom properties, `--s`, `--t`, and `--tock`. See the top of clauction.css.
-* Every bit of Latin has a TODO right above it, waiting for a human to write the English. `grep -A7 TODO index.html blerp.js`
+* The words on the page are a human's, so leave them alone. The comment above each says what it's for. The complaints in blerp.js are still in Latin, except for the numbers in front, which are a human's too. The comment above each says what it means.
 * No canonical link and no og:url, ever. See the comment in index.html.
 * No double hyphens in the comments in art.svg, not even for naming a custom property. That's an XML syntax error and all the drawings disappear.
 * In the quals time stands still, except for CSS transitions, animations, and smooth scrolling, none of which happen with `reducedMotion`. `page.later(3)` makes it 3 seconds later.

@@ -166,7 +166,7 @@ button:active, .button:active { --down: var(--up); }
 /* A speech bubble that points up at the culprit. On a small screen it makes room for itself so
    that it's not on top of the next field. */
 #oops {
-  position: relative; z-index: 9; flex: 1 0 100%; margin: .5rem 0 .25rem;
+  position: relative; flex: 1 0 100%; margin: .5rem 0 .25rem;
   padding: .5rem .75rem;
   font-size: .9375rem;
   background: var(--white);
@@ -287,7 +287,7 @@ main {
 .board {
   position: relative; z-index: 1;
   container-type: inline-size;
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; gap: .375rem;
+  display: flex; flex-wrap: wrap; justify-content: space-evenly; gap: .375rem;
   margin: 0 -.375rem;
   padding: .625rem .625rem .75rem;
   background: var(--ink); color: var(--white);
@@ -329,19 +329,21 @@ main {
 @keyframes fall  { to { scale: 1 0; } }
 @keyframes cover { to { clip-path: inset(100% 0 0); } }
 
-#vnow { --size: 3.8rem; grid-column: 1 / -1; align-items: center; height: 4.4rem; }
-.timer { /* if it doesn't fit on one line then the label goes on top */
-  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .125rem .25rem;
-  font-size: clamp(.7rem, 3.9cqi, .8125rem);
+#vnow { --size: 3.8rem; width: 100%; justify-content: center; align-items: center; height: 4.4rem; }
+.timer { /* if they don't both fit on one line then each gets its own */
+  display: flex; align-items: center; gap: .25rem; font-size: clamp(.7rem, 3.9cqi, .8125rem);
 }
 .timer[aria-hidden=true] { opacity: .62; }
-/* In an amount of time, each number is one flap, with room for two digits so that nothing moves
-   when 10 turns into 9. The units are painted on the board, thin spaces and all. */
-.timer [data-digit=true] { width: auto; min-width: calc(1.35 * var(--em)); font-size: var(--em); }
-.timer [data-digit=true], .timer [data-digit=true]::before, .timer [data-digit=true]::after {
-  place-items: center end; padding-right: calc(.07 * var(--em));
+/* In an amount of time, each number is one flap, with room for at least two digits so that nothing
+   moves when 10 turns into 9. The units are painted on the board, thin spaces and all. */
+.timer .flaps span { white-space: pre; }
+.timer [data-digit=true] {
+  width: auto; min-width: calc(1.35 * var(--em)); max-width: none; font-size: var(--em);
 }
-.timer [data-digit=false] { --flap: none; padding: 0; white-space: pre; }
+.timer [data-digit=true], .timer [data-digit=true]::before, .timer [data-digit=true]::after {
+  place-items: center end; padding-right: calc(.07 * var(--em)); /* next to its unit */
+}
+.timer [data-digit=false] { --flap: none; padding: 0; }
 .timer [data-digit=false]::before, .timer [data-digit=false]::after { display: none; }
 
 #klok .floor {
@@ -365,6 +367,7 @@ main {
 #klok .field { margin-top: .75rem; }
 #hero { height: 3.25rem; font-size: clamp(16px, 5.6vw, 1.375rem); font-weight: 600; }
 #hero::placeholder { font-weight: 500; }
+#twon { flex-basis: 13rem; } /* room for the seconds */
 #undo { flex: 1 0 auto; } /* on a tiny screen it goes on the next line */
 #klok .floor > p { margin-top: .75rem; font-size: .9375rem; text-wrap: balance; }
 .give { /* looks like part of the clock house */
@@ -373,7 +376,7 @@ main {
   padding: .5rem 1.125rem 1rem;
   background: var(--glaze); border: solid var(--ink); border-width: 0 var(--wall) var(--wall);
 }
-@media (18.75em <= width < 45em) { /* if there's enough room to put the buttons side by side */
+@media (18.75em <= width < 41em) { /* if there's enough room to put the buttons side by side */
   :root { --give: 4.5rem; --strip: 6.75rem; scroll-padding-top: var(--strip); }
   .give { position: sticky; top: 0; }
 }
@@ -386,12 +389,11 @@ main {
 .news .give button:enabled { background: var(--ochre); }
 .give button:disabled { pointer-events: none; } /* so that .give gets the click */
 .give span { grid-area: 1 / 1; }
-#copy .done { font-size: .9375rem; } /* it takes up two lines */
 [data-done=true] .todo, :not([data-done=true]) > .done { visibility: hidden; }
 
 /* ---------------------------------- curve --------------------------------- */
 
-#plot { margin-top: calc(24% + .75rem); touch-action: pan-y; cursor: crosshair; } /* room for the flag */
+#plot { margin-top: calc(24% + .75rem); touch-action: pan-y pinch-zoom; cursor: crosshair; } /* room for the flag */
 #plot svg { display: block; width: 100%; overflow: visible; pointer-events: none; }
 .hill { fill: var(--meadow); }
 .road, .sea { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -485,14 +487,14 @@ footer a { white-space: nowrap; color: inherit; border-radius: .25rem; outline-c
    bigger then you get the layout for a smaller screen. */
 
 /* A wider house, with the clock on top and, below that, the terms and the curve side by side */
-@media (min-width: 45em) {
+@media (min-width: 41em) {
   :root { --half: 20.25rem; }
-  header { position: absolute; z-index: 2; inset: 0 0 auto; }
+  header { position: absolute; z-index: 2; inset: 0 0 auto; --title: min(2.5rem, 5vw); } /* any bigger and it'd be on the gable */
   main { margin-top: .5rem; display: grid; grid-template: "klok klok" "terms curve" / 1fr 1fr; }
   .small { display: none; }
   .big { display: inline; }
   #klok .gable { height: 26.5rem; }
-  .tower { width: 21rem; margin: 2.75rem auto .75rem; }
+  .tower { width: clamp(7rem, 100svh - 21.5rem, 21rem); margin: 2.75rem auto .75rem; }
 
   .board { padding: .875rem 1rem; border-radius: 1.25rem; }
   .board::before { inset: .3125rem; border-radius: 1rem; }
@@ -522,19 +524,20 @@ footer a { white-space: nowrap; color: inherit; border-radius: .25rem; outline-c
   .sky svg:nth-child(4) { width: 6rem; top: 9.5rem; right: .25rem; }
 
   /* Here the only thing below the bubble is the text next to the copy button */
+  #oops { z-index: 9; }
   #klok #oops { position: absolute; top: 100%; left: 4rem; right: 0; }
   header #oops { position: absolute; top: 100%; margin-right: 1.125rem; }
 }
 
-@media (45em <= width < 62.5em) { /* the awnings meet in the middle, and both houses are equally tall */
+@media (41em <= width < 62.5em) { /* the awnings meet in the middle, and both houses are equally tall */
   .awning { width: calc(100% + .75rem); }
   #curve .awning { left: -.1875rem; }
   #terms .floor { display: flex; flex-direction: column; justify-content: space-between; }
 }
 
 /* A phone on its side. Everything's smaller so that the buzzer isn't off the screen. */
-@media (45em <= width < 62.5em) and (max-height: 30em) {
-  .tower { width: 7rem; margin: 1.125rem auto .375rem; }
+@media (41em <= width < 62.5em) and (max-height: 30em) {
+  .tower { margin: 1.125rem auto .375rem; }
   .board { padding: .5rem 1rem .625rem; }
   #vnow { --size: 3.5rem; height: 4rem; }
 }
@@ -556,7 +559,9 @@ footer a { white-space: nowrap; color: inherit; border-radius: .25rem; outline-c
   #curve .attic { top: 2.875rem; }
 
   #klok .gable { height: 24rem; }
-  .tower { width: 19rem; margin: 2.125rem auto .375rem; }
+  .tower { /* any smaller and the houses next to it would get in the way of the title */
+    width: clamp(15.5rem, 100svh - 20.5rem, 19rem); margin: 2.125rem auto .375rem;
+  }
   #hero { font-size: min(1.75rem, 2.2vw); } /* any bigger and "your name here, hurry!" wouldn't fit */
 
   footer { flex-basis: 6.5rem; }

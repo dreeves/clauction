@@ -30,7 +30,8 @@ const wonAt = s => `?tini=0&tfin=100&vini=$100&vfin=$0&concavity=0&hero=bee&twon
 // Width and height of all sorts of windows, minus roughly what the browser itself takes up
 const WINDOWS = { 'phone zoomed to 150%': [260, 443],
                   'tiny phone': [320, 454], 'small phone': [375, 553], 'phone': [390, 664],
-                  'phone on its side': [750, 330], 'half a laptop': [720, 800],
+                  'small phone on its side': [667, 331], 'phone on its side': [750, 330],
+                  'half a laptop': [720, 800],
                   'tablet': [820, 1180], 'tablet on its side': [1180, 820], 'old laptop': [1024, 768],
                   'small laptop': [1366, 625], 'laptop': [1440, 789], 'desktop': [1920, 970] }
 
@@ -345,6 +346,27 @@ test('if you try to send a win without a name anyway then the browser says what 
   }
 })
 
+// Otherwise browsers take down their message about the missing name, and some versions of Firefox
+// go back to where you started in their calendar
+test('the page leaves its fields alone unless there is something new to put in them', async t => {
+  for (const [params, ticking] of [[live, ['twon']], [won, []]]) {
+    const page = await open(t, engine, { params, time: NOON + 60 })
+    await page.evaluate(() => {
+      window.changed = new Set()
+      for (const key of ['value', 'valueAsNumber']) {
+        const { get, set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, key)
+        Object.defineProperty(HTMLInputElement.prototype, key, { get, set(x) {
+          window.changed.add(this.id || `calendar for ${this.dataset.for}`)
+          set.call(this, x)
+        } })
+      }
+    })
+    await page.later(3)
+    expect(`${params}; what does it put something in within 3 seconds?`,
+      await page.evaluate(() => [...window.changed]), ticking)
+  }
+})
+
 test('clearing the name does not undo the win', async t => {
   const page = await open(t, engine, { params: won, time: NOON + 600 })
   await page.field('hero').fill('')
@@ -394,6 +416,10 @@ test('undoing a win leaves the page where it is', async t => {
     await page.locator('#undo').evaluate(el => el.click()) // Playwright's own click likes to scroll
     expect(`scroll down to the undo button on a ${device} and tap it; scroll position?`,
       await page.evaluate(() => scrollY), before)
+    const oops = await open(t, engine, { params: live, time: NOON, width, height, reducedMotion: 'reduce' })
+    for (const id of ['buzz', 'undo']) await oops.locator('#' + id).evaluate(el => el.click())
+    await oops.later(3)
+    expect('buzz in and undo that right away; where does it scroll to?', await oops.evaluate(() => scrollY), 0)
   }
 })
 
@@ -877,7 +903,7 @@ test('starting a new clauction on a phone gets you to where you set it up', asyn
 // On a phone, the buttons for giving people the link are above what you set up. And if the keyboard
 // is there then there isn't much room for anything. (On a tiny phone zoomed to 150% there's none.)
 test('while you set things up you can see both what you are doing and how to send the link', async t => {
-  const { 'phone zoomed to 150%': _, 'phone on its side': __, ...most } = WINDOWS
+  const { 'phone zoomed to 150%': _, 'phone on its side': __, 'small phone on its side': ___, ...most } = WINDOWS
   const windows = [...Object.entries(most), ['tiny phone with its keyboard', [320, 220]],
                    ['small phone with its keyboard', [375, 290]], ['phone with its keyboard', [390, 330]]]
   for (const [device, [width, height]] of windows) {
@@ -920,6 +946,16 @@ test('after winning, the back button still gets you to wherever you came from', 
   await page.locator('#buzz').click()
   for (const name of ['ann', 'bee', 'cee']) { await page.field('hero').fill(name); await page.later(1) }
   expect('win and change the name 3 times; how many more steps back?', await steps(page) - before, 0)
+  const bent = await open(t, engine, { params: live, time: NOON })
+  await bent.mouse.move(...await handle(bent, 0))
+  await bent.mouse.down()
+  await bent.mouse.move(...await handle(bent, 0.5), { steps: 3 })
+  await bent.mouse.move(...await handle(bent, 0), { steps: 3 })
+  await bent.mouse.up()
+  const unbent = await steps(bent)
+  await bent.locator('#buzz').click()
+  await bent.later(1)
+  expect('bend the curve, change your mind while you are at it, and win; more steps back?', await steps(bent) - unbent, 0)
 })
 
 // It's the obvious thing to try if you've bent the curve by accident
@@ -1152,6 +1188,24 @@ test('on a phone, swiping up or down scrolls, wherever your finger is',
   expect('how many more steps back?', await steps(page) - wayBack, 1)
 })
 
+// Like to read the prices on the curve
+test('on a phone, spreading two fingers zooms in, wherever they are',
+  { skip: engine !== 'chromium' && 'only Chromium has a way to fake that' }, async t => {
+  const [width, height] = WINDOWS['phone']
+  for (const [what, selector] of Object.entries({
+    'the clock': '#dial', 'the terms': '#terms .floor', 'the curve': '#plot' })) {
+    const page = await open(t, engine, { params: live, time: NOON, width, height, touch: true })
+    await page.locator(selector).scrollIntoViewIfNeeded()
+    const [x, y] = await middle(page.locator(selector))
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.synthesizePinchGesture', { x, y, scaleFactor: 2, gestureSourceType: 'touch' })
+    await page.waitForTimeout(150) // real time
+    const zoom = await page.evaluate(() => visualViewport.scale)
+    expectThat(`spread two fingers on ${what} till they're twice as far apart; how much bigger is it?`,
+      zoom > 1.5, 'about twice', zoom)
+  }
+})
+
 /* ------------------------------ when it's wrong --------------------------- */
 
 const blamed = page =>
@@ -1172,6 +1226,9 @@ test('mistakes are loud, point at the culprits, and are forgiven once fixed', as
   expect('which fields are flagged now?', await blamed(page), [])
   expect('is the clock still grayed out?', await faded(), false)
   expect('did the clock keep going?', await page.price(), '$89.87')
+  await page.field('concavity').fill('Infinity')
+  await page.oops()
+  expect('make the concavity Infinity; which fields are flagged?', await blamed(page), ['concavity'])
 })
 
 test('complaints wait till you stop typing', async t => {
@@ -1239,21 +1296,44 @@ test('the complaint is next to a culprit and does not cover anything you can use
   }
 })
 
+test('on a phone, complaints scroll past behind the buttons for sending the link', async t => {
+  const [width, height] = WINDOWS['phone']
+  const page = await open(t, engine, { params: live, time: NOON, width, height, reducedMotion: 'reduce' })
+  await page.field('tini').fill('bzzt')
+  await page.oops()
+  const front = await page.evaluate(() => {
+    scrollBy(0, document.querySelector('#oops').getBoundingClientRect().top - 20)
+    const { left, right, top, height } = document.querySelector('.give').getBoundingClientRect()
+    const oops = document.querySelector('#oops').getBoundingClientRect()
+    return { overlap: oops.top < top + height,
+             front: document.elementFromPoint((left + right) / 2, top + height/2).closest('#oops, .give').id }
+  })
+  expect('make a mistake in the start time and scroll till the complaint is where the buttons are; is it in front?',
+    front, { overlap: true, front: '' })
+})
+
 // Otherwise it takes a second look to see that they're dates
 test('examples of datetimes stay in one piece', async t => {
   for (const [device, [width, height]] of Object.entries(WINDOWS)) {
     const page = await open(t, engine, { params: live, time: NOON, width, height })
-    await page.field('tfin').fill('2021-12-30 1pm')
-    await page.oops()
-    const lines = await page.locator('#oops').evaluate(({ firstChild: text }) =>
-      [...text.data.matchAll(/\d{4}-\d\d-\d\d \d\d:\d\d/g)].map(({ 0: s, index }) => {
-        const range = document.createRange()
-        range.setStart(text, index)
-        range.setEnd(text, index + s.length)
-        return new Set([...range.getClientRects()].map(b => b.top)).size
-      }))
-    expectThat(`make a mistake in a time on a ${device}; how many lines does each example take?`,
-      lines.length > 0 && lines.every(n => n === 1), 'one line each', lines)
+    const enter = async (name, mistake) => {
+      await page.field(name).fill(mistake)
+      await page.oops()
+      const lines = await page.locator('#oops').evaluate(({ firstChild: text }) =>
+        [...text.data.matchAll(/\d{4}-\d\d-\d\d \d\d:\d\d/g)].map(({ 0: s, index }) => {
+          const range = document.createRange()
+          range.setStart(text, index)
+          range.setEnd(text, index + s.length)
+          return new Set([...range.getClientRects()].map(b => b.top)).size
+        }))
+      expectThat(`enter "${mistake}" for ${name} on a ${device}; how many lines does each example take?`,
+        lines.length > 0 && lines.every(n => n === 1), 'one line each', lines)
+    }
+    await enter('tfin', '2021-12-30 1pm')
+    await enter('tfin', '1330')
+    await page.field('tfin').fill('2021-12-30 13:30')
+    await page.locator('#buzz').click()
+    await enter('twon', '1200')
     await page.context().close()
   }
 })
@@ -1422,6 +1502,16 @@ test('fits on any screen without sideways scrolling, no matter how long things a
   }
 })
 
+test('the time it was won is never cut off', async t => {
+  const page = await open(t, engine, { params: won.replace('2021-12-30T17:00Z', '2028-08-08T12:08:08Z'), time: NOON })
+  const cut = []
+  for (let width = 260; width <= 1600; width += width < 500 ? 4 : 50) {
+    await page.setViewportSize({ width, height: 700 })
+    if (await page.field('twon').evaluate(el => el.scrollWidth > el.clientWidth)) cut.push(width)
+  }
+  expect('make the window wider and wider; at which widths is it?', cut, [])
+})
+
 test('names of things stay in one piece, even in time zones with a long name', async t => {
   for (const [device, [width, height]] of Object.entries(WINDOWS)) {
     const page = await open(t, engine, { params: live, time: NOON, width, height,
@@ -1530,9 +1620,10 @@ test('the name of the winner is big enough to read from afar but not too big for
 })
 
 test('the price and the buzzer are visible without scrolling', async t => {
-  const { 'phone zoomed to 150%': _, 'phone on its side': __, ...most } = WINDOWS
+  const { 'phone zoomed to 150%': _, 'phone on its side': __, 'small phone on its side': ___, ...most } = WINDOWS
   for (const [device, [width, height]] of [...Object.entries(most),
-    ['foldable phone', [580, 640]], ['half of a small laptop', [683, 625]]]) {
+    ['foldable phone', [580, 640]], ['half of a small laptop', [683, 625]],
+    ['laptop zoomed to 150%', [960, 526]], ['small laptop zoomed to 125%', [1093, 500]]]) {
     const page = await open(t, engine, { params: live, time: NOON, width, height })
     for (const id of ['vnow', 'buzz']) {
       const b = await page.locator('#' + id).boundingBox()
@@ -1544,16 +1635,19 @@ test('the price and the buzzer are visible without scrolling', async t => {
 
 // There's no room for all of it but at least you can see that it's there
 test('on a phone on its side the price and most of the buzzer are visible without scrolling', async t => {
-  const [width, height] = WINDOWS['phone on its side']
-  const page = await open(t, engine, { params: live, time: NOON, width, height })
-  const [vnow, buzz] = await Promise.all(['#vnow', '#buzz'].map(id => page.locator(id).boundingBox()))
-  expectThat('where is the bottom of the price?', vnow.y + vnow.height <= height, `<= ${height}`, vnow)
-  expectThat('where is the middle of the buzzer?', buzz.y + buzz.height/2 <= height, `<= ${height}`, buzz)
+  for (const device of ['phone on its side', 'small phone on its side']) {
+    const [width, height] = WINDOWS[device]
+    const page = await open(t, engine, { params: live, time: NOON, width, height })
+    const [vnow, buzz] = await Promise.all(['#vnow', '#buzz'].map(id => page.locator(id).boundingBox()))
+    expectThat(`where is the bottom of the price on a ${device}?`, vnow.y + vnow.height <= height, `<= ${height}`, vnow)
+    expectThat(`where is the middle of the buzzer on a ${device}?`, buzz.y + buzz.height/2 <= height, `<= ${height}`, buzz)
+  }
 })
 
 test('the title is on the sky, not on the gable', async t => {
   for (const [device, [width, height]] of [...Object.entries(WINDOWS),
-    ['smaller phone on its side', [720, 330]], ['laptop zoomed to 200%', [722, 394]]]) {
+    ['smaller phone on its side', [720, 330]], ['laptop zoomed to 200%', [722, 394]],
+    ['even smaller phone on its side', [656, 330]], ['short window', [1000, 400]]]) {
     const page = await open(t, engine, { params: live, time: NOON, width, height })
     const touching = await page.locator('h1, hgroup p').evaluateAll(els => els.filter(el => {
       const range = document.createRange()
@@ -1609,7 +1703,7 @@ test('everything clickable can actually be clicked, at any size', async t => {
 
 test('the calendar icons are next to their fields, however wide the window is', async t => {
   const page = await open(t, engine, { params: live, time: NOON })
-  for (const width of [320, 360, 600, 719, 720, 721, 850, 999, 1000, 1001, 1002, 1003, 1010, 1119, 1120, 1300]) {
+  for (const width of [320, 360, 600, 655, 656, 657, 719, 720, 721, 850, 999, 1000, 1001, 1002, 1003, 1010, 1119, 1120, 1300]) {
     await page.setViewportSize({ width, height: 700 })
     const tops = await page.locator('#tini, #tini + .picker').evaluateAll(els =>
       els.map(el => el.getBoundingClientRect().top))

@@ -46,6 +46,7 @@ async function drawPreview() {
     header p { font-size: 1.6rem; }
     .floor > :not(.awning, .shop), .give, .timer, #new, footer p { display: none !important; }
     .shop { position: absolute; inset: 0; width: 100%; overflow: visible; }
+    .tower { width: 19rem; }
     #klok .floor { display: block; padding: 0; }
     #terms .floor, #curve .floor { flex: none; height: 11.5rem; }
     *, ::before, ::after { transition: none !important; animation: none !important; }

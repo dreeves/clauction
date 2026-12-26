@@ -108,11 +108,15 @@ const [W, H, LEDGE] = [box.width + 2*box.x, box.height, -box.x]
 
 /* ---------------------------------- show ---------------------------------- */
 
+// Put x there but only if it's new. Otherwise browsers announce it again, or take down their
+// message about the missing name, or forget which month you got to in their calendar.
+const put = (el, key, x) => { if (el[key] !== x) el[key] = x }
+
 function render() {
   const p = shown()
   const won = 'twon' in params
-  for (const el of fields) el.value = local(p[el.name] ?? '') // blank if it's missing from the URL
-  $('bend').value = +p.concavity
+  for (const el of fields) put(el, 'value', local(p[el.name] ?? '')) // blank if it's missing from the URL
+  put($('bend'), 'value', `${+p.concavity}`)
   for (const el of terms) el.disabled = won
   $('hero').disabled = $('twon').disabled = $('undo').disabled = !won
   $('twon').closest('.field').setAttribute('aria-hidden', !won) // till then it's just a clock
@@ -128,9 +132,9 @@ function render() {
   $('buzz').disabled = c.twon < c.tini
   $('copy').disabled = !$('hero').checkValidity() // there's no use in sending a win without a name
   $('send').disabled = $('copy').disabled || !navigator.share // not all browsers have that
-  for (const el of pickers) el.valueAsNumber = 1000 * wall(c[el.dataset.for])
+  for (const el of pickers) put(el, 'valueAsNumber', 1000 * wall(c[el.dataset.for]))
   $('lasts').textContent = `+${dhms(c.tfin - c.tini)}`
-  if ($('hammer').textContent !== price) $('hammer').textContent = price // that announces it
+  put($('hammer'), 'textContent', price) // that announces it
   document.title = `${price} Clauction`
   showBoard(c, won)
   showDial(c)
@@ -265,9 +269,11 @@ $('bend').onpointercancel = () => {
 // Buzz in. If you've already won then you still have. On a small screen, scroll to where you can
 // see what's next, all the way to the copy button or, if there's not enough room, starting with
 // the winner. But not till you've stopped hitting the buzzer for a second, or else you'd hit
-// whatever is in that spot by then, like the undo button.
+// whatever is in that spot by then, like the undo button. And winning is never a new step in the
+// browser's history, not even if you've just moved the slider and put it back.
 let scroller
 $('buzz').onclick = () => {
+  step = 'replaceState'
   set({ twon: shown().twon })
   $('hero').focus({ preventScroll: true })
   clearTimeout(scroller)
@@ -289,6 +295,7 @@ $('copy').parentElement.onclick = () => $('hero').reportValidity()
 // has to go somewhere, but not to the buzzer because then hitting Enter twice would win it again.
 // If you're not using a keyboard then nothing should move.
 $('undo').onclick = () => {
+  clearTimeout(scroller)
   step = 'pushState'
   delete params.twon
   set({ hero: '' })

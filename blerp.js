@@ -195,13 +195,13 @@ export function clauction(params) {
   // an example of a datetime because most likely someone typed 1300, or 13.00 as the Dutch do,
   // and meant 1pm. (That's why the plain number is the first to blame.)
   insist(isZulu(params.tini) === isZulu(params.tfin), 'ERROR 1555: Initium et finis eiusdem generis ' +
-    'esse debent: aut tempora, ut 2026-12-25 20:03, aut numeri',
+    'esse debent: aut tempora, ut\n2026-12-25 20:03, aut numeri',
     ...['tini', 'tfin'].sort((a, b) => isZulu(params[a]) - isZulu(params[b])))
 
   // Error when it starts at a datetime but was won at a plain number, for the same reason,
   // i.e., "This has to be a time too, like 2026-12-25 20:03"
   insist(isZulu(params.twon) || !isZulu(params.tini),
-    'ERROR 1556: Hic quoque tempus desideratur, ut 2026-12-25 20:03', 'twon')
+    'ERROR 1556: Hic quoque tempus desideratur, ut\n2026-12-25 20:03', 'twon')
 
   // Error when it was won before it started, most likely because someone typed 08:00 and
   // meant 8pm. (If there's no name then twon can be just the current time.)
