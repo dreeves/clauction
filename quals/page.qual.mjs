@@ -43,6 +43,12 @@ const handle = (page, c) => page.locator('#bend').evaluate((el, c) => {
   return [left + height/2 + (width - height) * (c - el.min) / (el.max - el.min), top + height/2]
 }, c)
 
+// Type a name and hit the buzzer
+async function win(page, name = 'bee') {
+  await page.field('hero').fill(name)
+  await page.locator('#buzz').click()
+}
+
 // The middle of something
 const middle = async locator => {
   const { x, y, width, height } = await locator.boundingBox()
@@ -91,7 +97,7 @@ test('waits at the start value till the start and stays at the end value after t
   expect('still before the start', await early.price(), '$100')
   const late = await open(t, engine, { params: live, time: LATE })
   expect('open it after the end', await late.price(), '$0')
-  await late.locator('#buzz').click()
+  await win(late)
   expect('can you still have it for that? who won when?',
     [await late.price(), await late.param('twon')], ['$0', zstamp(LATE)])
 })
@@ -171,7 +177,7 @@ test('counts down to the start and to the end', async t => {
   const late = await open(t, engine, { params: live, time: NOON })
   expect('10 minutes into it', await late.locator('.timer b').allTextContents(),
     ['0s', '1h 30m 0s'].map(thin))
-  await late.locator('#buzz').click()
+  await win(late)
   expect('and as soon as it is won', await late.locator('.timer b').allTextContents(),
     ['0s', '0s'])
 })
@@ -215,42 +221,54 @@ test('the windmill turns counterclockwise but the clock in the title does not', 
 
 /* ------------------------------- buzzing in ------------------------------- */
 
-test('the buzzer stops the clock instantly and then you type your name', async t => {
+// Type your name first, to be ready to hit the buzzer when the price is right. If typing were
+// buzzing in then that's how you'd buy something by accident.
+test('typing your name does not stop the clock but then the buzzer does, instantly', async t => {
   const page = await open(t, engine, { params: live, time: NOON })
-  await page.later(7)
-  const [price, twon] = [await page.price(), await page.value('twon')]
-  await page.locator('#buzz').click()
-  await page.later(5)
-  expect('hit the buzzer and wait; price?', await page.price(), price)
+  await page.field('hero').click()
   await page.keyboard.type('bee')
   await page.later(60)
-  expect('just start typing; winner?', await page.value('hero'), 'bee')
-  expect('wait some more; price?', await page.price(), price)
-  expect('won at?', await page.value('twon'), twon)
+  expect('type a name and wait a minute; price?', await page.price(), '$89.00')
+  expect('is the name still there?', await page.value('hero'), 'bee')
+  await page.locator('#buzz').click()
+  await page.later(60)
+  expect('hit the buzzer and wait another minute; price?', await page.price(), '$89.00')
+  expect('who won when?', [await page.param('hero'), await page.param('twon')], ['bee', zstamp(NOON + 60)])
 })
 
-// Most people who tried this out wanted to type their name first, to be ready to hit the buzzer
-// when the price was right. If typing is buzzing in then that's how you buy something by
-// accident. If it's not then the page says "winner: bee" and you think that you have.
-test('there is no typing your name until you have won', async t => {
+// Otherwise you could send people a link that says "winner: bee" and think that you've won
+test('nobody else can tell that you typed your name until you buzz in', async t => {
   const page = await open(t, engine, { params: live, time: NOON })
-  expect('is the name grayed out before anyone wins?', await page.field('hero').isDisabled(), true)
+  const link = await page.link()
+  await page.field('hero').fill('bee')
+  expect('type a name; is the link still the same?', await page.link(), link)
   await page.locator('#buzz').click()
-  expect('and after?', await page.field('hero').isDisabled(), false)
+  expect('buzz in; who won, according to the link?', await page.param('hero'), 'bee')
+})
+
+test('if you buzz in without a name then the browser says so and the clock keeps going', async t => {
+  for (const name of ['', ' ']) {
+    const page = await open(t, engine, { params: live, time: NOON })
+    await page.evaluate(() => addEventListener('invalid', e => { window.invalid = e.target.id }, true))
+    await win(page, name)
+    expect(`type "${name}" and hit the buzzer; what's missing, according to the browser?`,
+      await page.evaluate(() => window.invalid), 'hero')
+    expect('what has the focus?', await page.focused(), 'hero')
+    await page.later(60)
+    expect('price a minute later?', await page.price(), '$89.00')
+    expect('has anyone won?', await page.param('twon'), null)
+  }
 })
 
 test('hitting the buzzer again does nothing', async t => {
   const page = await open(t, engine, { params: live, time: NOON })
-  await page.locator('#buzz').click()
+  await win(page)
+  const link = await page.link()
   await page.later(2)
   await page.locator('#buzz').click({ force: true }) // Playwright doesn't want to because it's gray
-  await page.keyboard.type('bee')
-  expect('hit it, hit it again 2 seconds later, and type a name; price?', await page.price(), '$90.00')
-  expect('winner?', await page.value('hero'), 'bee')
-  await page.locator('#buzz').click({ force: true })
   await page.keyboard.type('!')
-  expectThat('hit it again and type something; is the name still there?',
-    (await page.value('hero')).includes('bee'), 'something with bee in it', await page.value('hero'))
+  expect('hit it, hit it again 2 seconds later, and type something; is the link still the same?',
+    await page.link(), link)
 })
 
 // If the page scrolls then there's something else where the buzzer was, like the undo button
@@ -258,14 +276,14 @@ test('hitting the buzzer a few times in a row is as good as hitting it once', as
   for (const [device, [width, height]] of [...Object.entries(WINDOWS), ['narrow window', [640, 700]]]) {
     for (const spot of [0.5, 0.9]) { // how far across the buzzer
       const page = await open(t, engine, { params: live, time: NOON, width, height, reducedMotion: 'reduce' })
+      await page.field('hero').fill('bee')
       await page.locator('#buzz').scrollIntoViewIfNeeded()
       const buzz = await page.locator('#buzz').boundingBox()
       for (let i = 0; i < 4; i++) {
         await page.later(0.9)
         await page.mouse.click(buzz.x + spot * buzz.width, buzz.y + buzz.height / 2)
       }
-      await page.keyboard.type('bee')
-      expect(`hit it 4 times, 0.9 seconds apart, on a ${device} and type a name; who won when?`,
+      expect(`type a name and hit it 4 times, 0.9 seconds apart, on a ${device}; who won when?`,
         [await page.param('hero'), await page.param('twon')], ['bee', zstamp(NOON)])
       await page.context().close()
     }
@@ -313,32 +331,61 @@ test('there is no sending a win without a name', async t => {
   const page = await open(t, engine, { params: live, time: NOON })
   const grayed = () => page.locator('#copy, #send').evaluateAll(els => els.map(el => el.disabled))
   expect('are the copy and send buttons grayed out before anyone wins?', await grayed(), [false, false])
-  await page.locator('#buzz').click()
-  expect('buzz in; are they?', await grayed(), [true, true])
-  await page.keyboard.type('b')
-  expect('type a name; are they?', await grayed(), [false, false])
-  await page.field('hero').fill('')
-  expect('clear that; are they?', await grayed(), [true, true])
+  await win(page)
+  expect('buzz in; are they?', await grayed(), [false, false])
+  for (const name of ['', ' ']) {
+    await page.field('hero').fill(name)
+    expect(`change the name to "${name}"; are they?`, await grayed(), [true, true])
+  }
   await page.locator('#undo').click()
   expect('undo the win; are they?', await grayed(), [false, false])
-  await page.locator('#buzz').focus()
-  await page.keyboard.press('Space')
-  await page.keyboard.press('Space')
-  expect('hit the buzzer with the space bar, twice, so there is a space in the name field; are they?',
-    await grayed(), [true, true])
 })
 
-test('if you try to send a win without a name anyway then the browser says what is missing', async t => {
+// If you hit the buzzer, get told that there's no name, and type one, then it's easy to think that
+// that was it. Next you'd send people the same link that you got and wait for your pie forever.
+test('there is no sending a name without a win, but whoever sets it up can type whatever they like', async t => {
+  const page = await open(t, engine, { params: live, time: NOON })
+  const grayed = (which = page) => which.locator('#copy, #send').evaluateAll(els => els.map(el => el.disabled))
+  await page.field('hero').fill('bee')
+  expect('type a name; are the copy and send buttons grayed out?', await grayed(), [true, true])
+  await page.field('hero').fill('')
+  expect('clear that; are they?', await grayed(), [false, false])
+  await page.field('hero').fill('bee')
+  await page.field('vini').fill('$200')
+  expect('type a name and change the start value; are they?', await grayed(), [false, false])
+  await page.locator('#copy').click()
+  expect('copy the link; can you still send it too?', await grayed(), [false, false])
+  const fresh = await open(t, engine, { time: NOON })
+  await fresh.field('hero').fill('bee')
+  expect('type a name into a brand new one, whose link nobody has yet; are they?', await grayed(fresh), [false, false])
+  const sold = await open(t, engine, { params: won, time: NOON })
+  await sold.locator('#undo').click()
+  await sold.locator('#copy').click()
+  expect('undo a win that someone sent you and copy the link; can you still send it too?', await grayed(sold), [false, false])
+})
+
+test('if you try to send that anyway then you get to what is missing', async t => {
   const [width, height] = WINDOWS['phone']
   for (const button of ['#copy', '#send']) {
     const page = await open(t, engine, { params: live, time: NOON, width, height, reducedMotion: 'reduce' })
     await page.evaluate(() => addEventListener('invalid', e => { window.invalid = e.target.id }, true))
+    const hit = async () => {
+      await page.locator(button).scrollIntoViewIfNeeded()
+      await page.mouse.click(...await middle(page.locator(button)))
+    }
+    await page.field('hero').click()
+    await page.keyboard.type('bee')
+    await hit()
+    expect(`type a name and hit ${button} without buzzing in; what has the focus?`, await page.focused(), 'buzz')
+    const outline = await page.locator('#buzz').evaluate(el => getComputedStyle(el).outlineStyle)
+    expect('can you see that?', outline, 'solid')
     await page.locator('#buzz').click()
     await page.later(2)
-    await page.evaluate(() => { window.invalid = 'nothing' })
-    await page.mouse.click(...await middle(page.locator(button)))
-    expect(`win and hit ${button} without typing a name; what's missing, according to the browser?`,
-      await page.evaluate(() => window.invalid), 'hero')
+    await page.field('hero').fill('')
+    expect('buzz in and clear the name; is the browser fine with that so far?',
+      await page.evaluate(() => window.invalid ?? 'yes'), 'yes')
+    await hit()
+    expect(`hit ${button}; what's missing, according to the browser?`, await page.evaluate(() => window.invalid), 'hero')
     expect('what has the focus?', await page.focused(), 'hero')
     expect('is the link in the clipboard or on its way to anyone?',
       await page.evaluate(() => window.pasteboard ?? window.sent ?? 'no'), 'no')
@@ -346,8 +393,34 @@ test('if you try to send a win without a name anyway then the browser says what 
   }
 })
 
-// Otherwise browsers take down their message about the missing name, and some versions of Firefox
-// go back to where you started in their calendar
+// The clock stops when you win but that's not the end of it: nobody else knows yet
+test('what swings back and forth is what to do next', async t => {
+  const swinging = async page => {
+    const angles = () => page.locator('#buzz, #copy').evaluateAll(els =>
+      els.map(el => [el.id, el.getAnimations().length, getComputedStyle(el).rotate]))
+    await page.waitForTimeout(500) // real time
+    const before = await angles()
+    await page.later(1)
+    await page.waitForTimeout(500)
+    const after = await angles()
+    return after.filter(([, animations, angle], i) => animations > 0 || angle !== before[i][2]).map(([id]) => id)
+  }
+  const page = await open(t, engine, { params: live, time: NOON })
+  expect('which buttons swing when you get there?', await swinging(page), [])
+  await page.field('vini').fill('$200')
+  expect('change the start value; which ones now?', await swinging(page), [])
+  await page.field('hero').fill('bee')
+  expect('type a name; which ones now?', await swinging(page), ['buzz'])
+  await page.locator('#buzz').click()
+  expect('buzz in; which ones now?', await swinging(page), ['copy'])
+  await page.locator('#copy').click()
+  expect('copy the link; which ones now?', await swinging(page), [])
+  const late = await open(t, engine, { params: live, time: LATE })
+  await late.field('hero').fill('bee')
+  expect('type a name after the end; which ones swing?', await swinging(late), ['buzz'])
+})
+
+// Otherwise some versions of Firefox go back to where you started in their calendar
 test('the page leaves its fields alone unless there is something new to put in them', async t => {
   for (const [params, ticking] of [[live, ['twon']], [won, []]]) {
     const page = await open(t, engine, { params, time: NOON + 60 })
@@ -379,32 +452,45 @@ test('an accidental win can be undone', async t => {
   const undo = page.locator('#undo')
   expect('is undo grayed out before anyone wins?', await undo.isDisabled(), true)
   const before = await page.link()
-  await page.locator('#buzz').click()
-  await page.keyboard.type('bee')
+  await win(page)
   await page.later(60)
   expect('price a minute after buzzing in', await page.price(), '$90.00')
   await undo.click()
   expect('price after undoing that', await page.price(), '$89.00')
-  expect('what has the focus? (next up is sending the new link)', await page.focused(), 'copy')
   expect('is the link the same as before?', await page.link(), before)
+  expect('is the name still there, so you can have another go?', await page.value('hero'), 'bee')
+  expect('does the price have the focus?',
+    await page.evaluate(() => document.activeElement.matches('.board')), true)
   await page.later(60)
   expect('price a minute after that', await page.price(), '$88.00')
+  for (const id of ['buzz', 'copy', 'undo']) await page.locator('#' + id).click()
+  expect('buzz in again, copy the link, and undo that; what has the focus? (next up is sending the new link)',
+    await page.focused(), 'copy')
 })
 
 // Otherwise the exact time of the win would be lost for good
 test('the back button undoes the undo', async t => {
   const page = await open(t, engine, { params: live, time: NOON })
-  await page.locator('#buzz').click()
-  await page.keyboard.type('bee')
+  await win(page)
   const link = await page.link()
   await page.later(60)
   await page.locator('#undo').click()
-  expect('win, type a name, and undo that a minute later; price?', await page.price(), '$89.00')
+  expect('win and undo that a minute later; price?', await page.price(), '$89.00')
   await page.link() // it takes a moment
   await page.goBack()
-  await page.waitForFunction(() => document.querySelector('#hero').value === 'bee')
+  await page.waitForFunction(() => document.querySelector('#undo').disabled === false)
   expect('go back; price?', await page.price(), '$90.00')
   expect('is the link the same as before?', await page.link(), link)
+})
+
+test('a complaint about when it was won does not get in the way of typing a name', async t => {
+  const page = await open(t, engine, { params: won, time: NOON })
+  await page.field('hero').fill('')
+  await page.field('twon').fill('2021-12-30 11:00') // that's before the start
+  await page.field('hero').focus()
+  await page.keyboard.type('ann')
+  expect('clear the name, amend "won at" to before the start, and type ann; name?', await page.value('hero'), 'ann')
+  expectThat('any complaints?', (await page.oops()) !== '', 'yes', await page.oops())
 })
 
 test('undoing a win leaves the page where it is', async t => {
@@ -417,6 +503,7 @@ test('undoing a win leaves the page where it is', async t => {
     expect(`scroll down to the undo button on a ${device} and tap it; scroll position?`,
       await page.evaluate(() => scrollY), before)
     const oops = await open(t, engine, { params: live, time: NOON, width, height, reducedMotion: 'reduce' })
+    await oops.field('hero').evaluate(el => { el.value = 'bee' })
     for (const id of ['buzz', 'undo']) await oops.locator('#' + id).evaluate(el => el.click())
     await oops.later(3)
     expect('buzz in and undo that right away; where does it scroll to?', await oops.evaluate(() => scrollY), 0)
@@ -443,7 +530,7 @@ test('once it is won the terms are set in stone, unless you undo the win', async
   const most = Array(7).fill(true) // the slider doesn't have an outline
   expect('are they locked before anyone wins?', await locked(), all.map(x => !x))
   expect('do they look like it?',               await dashed(), most.map(x => !x))
-  await page.locator('#buzz').click()
+  await win(page)
   expect('buzz in; are they locked?', await locked(), all)
   expect('do they look like it?',     await dashed(), most)
   await page.locator('#undo').click()
@@ -527,8 +614,7 @@ test('the price board does not cover the stamp, not even if that takes up two li
 
 test('a link to a won clauction shows the same thing forever and everywhere', async t => {
   const here = await open(t, engine, { params: live, time: NOON })
-  await here.locator('#buzz').click()
-  await here.keyboard.type('Zoë & co')
+  await win(here, 'Zoë & co')
   const there = await open(t, engine, { params: new URL(await here.link()).search,
                                      time: NOON + 1e7, tz: 'Europe/Amsterdam' })
   expect('win, and open the link much later in Amsterdam; price?', await there.price(), await here.price())
@@ -539,7 +625,7 @@ test('a link to a won clauction shows the same thing forever and everywhere', as
 test('after buzzing in you can see what to do next', async t => {
   for (const [device, [width, height]] of Object.entries(WINDOWS)) {
     const page = await open(t, engine, { params: live, time: NOON, width, height, reducedMotion: 'reduce' })
-    await page.locator('#buzz').click()
+    await win(page)
     await page.later(1)
     for (const what of ['#hero', '#undo', '#why', '#copy', '#send']) {
       const { top, bottom } = await page.locator(what).evaluate(el => el.getBoundingClientRect().toJSON())
@@ -549,47 +635,94 @@ test('after buzzing in you can see what to do next', async t => {
   }
 })
 
-// In some browsers the window gets smaller when the phone's keyboard pops up
-test('after buzzing in, the keyboard popping up does not push the name out of sight', async t => {
+// A phone's keyboard takes up half the screen. When you tap a field, browsers scroll it into view.
+// In some of them the window also gets smaller.
+test('while you type your name you can see the buzzer', async t => {
   for (const [device, left] of [['tiny phone', 200], ['tiny phone', 260], ['small phone', 290], ['phone', 330],
-                                ['phone on its side', 160]]) {
+                                ['phone on its side', 160], ['small phone on its side', 160]]) {
     const [width, height] = WINDOWS[device]
     const page = await open(t, engine, { params: live, time: NOON, width, height, reducedMotion: 'reduce' })
-    await page.locator('#buzz').click()
     await page.setViewportSize({ width, height: left })
-    await page.later(1)
-    const { top, bottom } = await page.locator('#hero').evaluate(el => el.getBoundingClientRect().toJSON())
-    expectThat(`win on a ${device}, with ${left}px left above the keyboard; where's the field for your name?`,
-      0 <= top && bottom <= left, `from 0 to ${left}`, [top, bottom])
+    await page.field('hero').evaluate(el => el.scrollIntoView({ block: 'nearest' }))
+    for (const what of ['#hero', '#buzz']) {
+      const { top, bottom } = await page.locator(what).evaluate(el => el.getBoundingClientRect().toJSON())
+      expectThat(`get to the field for your name on a ${device}, with ${left}px left above the keyboard; where's ${what}?`,
+        0 <= top && bottom <= left, `from 0 to ${left}`, [top, bottom])
+    }
     await page.context().close()
   }
 })
 
-// A phone's keyboard takes up half the screen so what's next is out of sight while you type. And
-// on a phone, not everyone knows how to paste things.
-test('after typing your name, Enter gets you to the button for sending or copying the link', async t => {
+// Hitting Enter is what makes a phone's keyboard go away, so that can't be buzzing in. And on a
+// phone, not everyone knows how to paste things.
+test('Enter gets you from your name to the buzzer to the button for sending or copying the link', async t => {
   for (const [device, [width, height]] of Object.entries(WINDOWS)) {
     const page = await open(t, engine, { params: live, time: NOON, width, height, reducedMotion: 'reduce' })
     const send = await page.locator('#send').isVisible()
-    await page.locator('#buzz').click()
+    await page.field('hero').focus()
     await page.keyboard.type('bee')
     await page.keyboard.press('Enter')
-    expect(`win, type a name, and hit Enter on a ${device}; what has the focus?`,
-      await page.focused(), send ? 'send' : 'copy')
+    expect(`type a name and hit Enter on a ${device}; what has the focus?`, await page.focused(), 'buzz')
+    await page.later(60)
+    expect('price a minute later?', await page.price(), '$89.00')
+    await page.keyboard.press('Enter')
+    expect('hit Enter again; what has the focus?', await page.focused(), send ? 'send' : 'copy')
+    await page.later(60)
+    expect('price a minute later?', await page.price(), '$89.00')
     for (const what of ['#why', '#copy', '#send']) {
       const { top, bottom } = await page.locator(what).evaluate(el => el.getBoundingClientRect().toJSON())
       expectThat(`...and is ${what} in view?`, 0 <= top && bottom <= height, `from 0 to ${height}`, [top, bottom])
     }
-    expect('is it still the same clauction?', await page.price(), '$90.00')
     await page.context().close()
   }
   const [width, height] = WINDOWS['phone']
   const page = await open(t, engine, { params: live, time: NOON, width, height })
   await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined }))
-  await page.locator('#buzz').click()
+  await win(page)
+  expect("and if that phone's browser can't send things?", await page.focused(), 'copy')
+})
+
+test('holding down Enter after typing your name does not buzz you in', async t => {
+  const page = await open(t, engine, { params: live, time: NOON })
+  await page.field('hero').focus()
+  await page.keyboard.type('bee')
+  for (let i = 0; i < 5; i++) await page.keyboard.down('Enter') // that's what it does till you let go
+  await page.keyboard.up('Enter')
+  await page.later(60)
+  expect('type a name and hold down Enter; price a minute later?', await page.price(), '$89.00')
+  expect('what has the focus?', await page.focused(), 'buzz')
+  for (let i = 0; i < 5; i++) await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  await page.later(60)
+  expect('hold it down again; price a minute later?', await page.price(), '$89.00')
+  expect('what has been copied or sent?', await page.evaluate(() => [window.pasteboard, window.sent]), [undefined, undefined])
+})
+
+// A phone's keyboard is there for as long as the field has the focus
+test('before the start, hitting Enter after your name also makes the keyboard go away', async t => {
+  const page = await open(t, engine, { params: live, time: EARLY })
+  await page.field('hero').focus()
   await page.keyboard.type('bee')
   await page.keyboard.press('Enter')
-  expect("and if that phone's browser can't send things?", await page.focused(), 'copy')
+  expect('type a name before the start and hit Enter; does it still have the focus?',
+    await page.focused() === 'hero', false)
+  expect('is the name still there?', await page.value('hero'), 'bee')
+})
+
+// Waiting for the right price can take hours, and phones close pages that nobody's looking at. When
+// you come back, browsers fill in what you had typed.
+test('if you type your name, leave, and come back then it is still there', async t => {
+  const page = await open(t, engine, { params: live, time: NOON })
+  const link = await page.link()
+  await page.field('hero').click()
+  await page.keyboard.type('bee')
+  await page.later(1)
+  await page.locator('#new').click()
+  await page.waitForURL(url => url.search === '')
+  await page.goBack()
+  await page.waitForFunction(() => document.querySelector('#hero').value !== '', null, { timeout: 5000 }).catch(() => {})
+  expect('type a name, start a new clauction, and go back; is the link the same as before?', await page.link(), link)
+  expect('name?', await page.value('hero'), 'bee')
 })
 
 test('if you hit Enter without typing your name then the browser says so', async t => {
@@ -599,12 +732,12 @@ test('if you hit Enter without typing your name then the browser says so', async
       window.accepted = false
       addEventListener('submit', () => { window.accepted = true })
     })
-    await page.locator('#buzz').click()
+    await page.field('hero').focus()
     await page.keyboard.type(keys)
     await page.keyboard.press('Enter')
-    expect(`win, type "${keys}", and hit Enter; is the browser fine with that?`,
+    expect(`type "${keys}" for a name and hit Enter; is the browser fine with that?`,
       await page.evaluate(() => window.accepted), accepted)
-    expect('what has the focus?', await page.focused(), accepted ? 'copy' : 'hero')
+    expect('what has the focus?', await page.focused(), accepted ? 'buzz' : 'hero')
   }
 })
 
@@ -681,7 +814,7 @@ test('raw numbers work, so this subsumes hyperlerp', async t => {
   expect('a quarter of the way', await page.price(), '25.75')
   await page.locator('#undo').click()
   await page.field('concavity').fill('-1')
-  await page.locator('#buzz').click()
+  await win(page)
   await page.field('twon').fill('2.5')
   expect('exponentially', await page.price(), '3.16')
   await page.locator('#undo').click()
@@ -712,6 +845,14 @@ test('it is clear that the end time has already passed', async t => {
   expect('what if it was won in time?', await sold.locator('label[for=tfin]').innerText(), before)
 })
 
+// When Firefox restores a tab, it puts back whatever was in the fields as if you typed that, unless
+// they say not to. For the slider that may not be what's in the URL, only the closest it can get.
+test('the browser never fills in anything but your name', async t => {
+  const page = await open(t, engine, { params: live, time: NOON })
+  expect('which fields can it fill in?',
+    await page.locator('input:not([autocomplete=off])').evaluateAll(els => els.map(el => el.id)), ['hero'])
+})
+
 test('editing in the middle of a field does not make the cursor jump', async t => {
   const page = await open(t, engine, { params: live, time: NOON })
   await page.field('tini').focus()
@@ -729,6 +870,7 @@ test('the copy button copies the link', async t => {
   const page = await open(t, engine, { params: live, time: NOON })
   await page.locator('#copy').click()
   expect('click it; what is in the clipboard?', await page.evaluate(() => window.pasteboard), await page.link())
+  expect('does it want your name?', await page.focused() === 'hero', false)
 })
 
 // Not everyone knows how to paste things on a phone
@@ -737,9 +879,8 @@ test('on a phone you can send the link with the same menu that you send everythi
   const page = await open(t, engine, { params: live, time: NOON, width, height })
   const color = () => page.locator('#send').evaluate(el => getComputedStyle(el).backgroundColor)
   const plain = await color()
-  await page.locator('#buzz').click()
-  await page.keyboard.type('bee')
-  expect('win and type a name; is the button lit up?', await color() !== plain, true)
+  await win(page)
+  expect('win; is the button lit up?', await color() !== plain, true)
   await page.locator('#send').click()
   expect('hit it; what goes in the menu?', await page.evaluate(() => window.sent), { url: await page.link() })
   expect('is it still lit up?', await color() !== plain, false)
@@ -752,15 +893,14 @@ test('if you close that menu without sending the link then nobody has it yet', a
   const [width, height] = WINDOWS['phone']
   const page = await open(t, engine, { params: live, time: NOON, width, height })
   await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: async () => { throw new Error('closed') } }))
-  await page.locator('#buzz').click()
-  await page.keyboard.type('bee')
+  await win(page)
   const color = () => page.locator('#send').evaluate(el => getComputedStyle(el).backgroundColor)
   const lit = await color()
   const crash = page.waitForEvent('pageerror')
   await page.locator('#send').click()
   await crash
   await page.later(1)
-  expect('win, type a name, hit the button, and close the menu; is it still lit up?', await color() === lit, true)
+  expect('win, hit the button, and close the menu; is it still lit up?', await color() === lit, true)
   page.gripes.length = 0 // that crash
 })
 
@@ -789,9 +929,8 @@ test('you can always tell whether you gave people the link, and how', async t =>
       const after = await says()
       return ['#copy', '#send'].filter(button => after[button] !== before[button])
     }
-    await page.locator('#buzz').click()
-    await page.keyboard.type('bee')
-    expect('win and type a name; which buttons say something else than before?', await changed(), [])
+    await win(page)
+    expect('win; which buttons say something else than before?', await changed(), [])
     await page.locator(one).click()
     expect(`hit ${one}`, await changed(), [one])
     await page.link() // it takes a moment for the URL to be up to date
@@ -819,16 +958,14 @@ test('the copy button lights up when it has news for whoever sent you the link',
   expect('change the start value', await color() !== plain, true)
   await page.locator('#copy').click()
   expect('copy the link', await color() !== plain, false)
-  await page.locator('#buzz').click()
-  await page.keyboard.type('bee')
-  expect('buzz in and type a name', await color() !== plain, true)
+  await win(page)
+  expect('buzz in', await color() !== plain, true)
   await page.field('twon').fill('')
   expect('and if it makes no sense?', await color(), 'rgba(0, 0, 0, 0)')
   const sold = await open(t, engine, { params: won, time: NOON + 60 })
   expect('open a link to one that has been won', await color(sold) !== plain, false)
   const regret = await open(t, engine, { params: live, time: NOON })
-  await regret.locator('#buzz').click()
-  await regret.keyboard.type('bee')
+  await win(regret)
   await regret.locator('#copy').click()
   await regret.locator('#undo').click()
   expect('win, copy the link, and then undo the win', await color(regret) !== plain, true)
@@ -943,19 +1080,23 @@ const steps = page => page.evaluate(() => history.length)
 test('after winning, the back button still gets you to wherever you came from', async t => {
   const page = await open(t, engine, { params: live, time: NOON })
   const before = await steps(page)
-  await page.locator('#buzz').click()
+  await win(page)
   for (const name of ['ann', 'bee', 'cee']) { await page.field('hero').fill(name); await page.later(1) }
   expect('win and change the name 3 times; how many more steps back?', await steps(page) - before, 0)
   const bent = await open(t, engine, { params: live, time: NOON })
+  await bent.later(1)
   await bent.mouse.move(...await handle(bent, 0))
   await bent.mouse.down()
   await bent.mouse.move(...await handle(bent, 0.5), { steps: 3 })
   await bent.mouse.move(...await handle(bent, 0), { steps: 3 })
   await bent.mouse.up()
   const unbent = await steps(bent)
+  await bent.field('hero').fill('bee')
+  await bent.later(1)
   await bent.locator('#buzz').click()
   await bent.later(1)
-  expect('bend the curve, change your mind while you are at it, and win; more steps back?', await steps(bent) - unbent, 0)
+  expect('bend the curve, change your mind while you are at it, type your name, and win; more steps back?',
+    await steps(bent) - unbent, 0)
 })
 
 // It's the obvious thing to try if you've bent the curve by accident
@@ -976,6 +1117,26 @@ test('the back button gets you back to how it was before you changed the terms',
   await page.goBack()
   await page.waitForFunction(() => document.querySelector('#concavity').value === '0')
   expect('go back; is the link the same as before?', await page.link(), link)
+})
+
+// On a phone, if your finger happens to start out on the handle then that bends the curve until the
+// browser finds out that you're scrolling
+test('scrolling with a finger on the slider does not use up the first change of the curve', async t => {
+  const page = await open(t, engine, { params: live, time: NOON })
+  const before = await steps(page)
+  await page.locator('#bend').evaluate(el => {
+    el.dispatchEvent(new PointerEvent('pointerdown'))
+    el.value = 0.1
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    el.dispatchEvent(new PointerEvent('pointercancel'))
+  })
+  await page.later(1)
+  expect('scroll that way; how many more steps back?', await steps(page) - before, 0)
+  await page.field('vini').fill('$200')
+  await page.later(1)
+  await page.field('concavity').fill('1')
+  await page.later(1)
+  expect('change the start value and bend the curve; how many more steps back?', await steps(page) - before, 2)
 })
 
 /* ------------------------------- the curve -------------------------------- */
@@ -1080,7 +1241,7 @@ test('the bike does not cover the end value on its way there', async t => {
 // Otherwise all it takes is one stray tap to end up with a price that nobody else sees
 test('clicking next to the handle of the slider does nothing', async t => {
   const page = await open(t, engine, { params: live, time: NOON })
-  for (const c of [-0.9, -0.5, 0.5, 0.9]) {
+  for (const c of [-2, -1, 1, 2]) {
     await page.mouse.click(...await handle(page, c))
     expect(`click where the handle would be at ${c}; concavity?`, await page.value('concavity'), '0')
   }
@@ -1088,30 +1249,96 @@ test('clicking next to the handle of the slider does nothing', async t => {
 
 test('the slider is where the concavity is', async t => {
   const page = await open(t, engine, { params: live, time: NOON })
-  for (const [concavity, spot] of [['-0.7', '-0.7'], ['0.32', '0.3'], ['-1', '-0.9'], ['9', '0.9'], ['1.', '0.9']]) {
+  for (const [concavity, spot] of [['-0.7', '-0.7'], ['0.32', '0.3'], ['-1', '-1'], ['-9', '-2'], ['9', '2'], ['1.', '1']]) {
     await page.field('concavity').fill(concavity)
     expect(`concavity ${concavity}; where's the slider?`, await page.locator('#bend').inputValue(), spot)
     expect('is the field still what was typed?', await page.value('concavity'), concavity)
   }
 })
 
-// A straight line is what people are most likely to want, and it's what the mark is for
-test('the mark in the middle of the slider is easy to hit', async t => {
+test('the marks on the slider are where they should be and what they say is right below', async t => {
   for (const [device, [width, height]] of Object.entries(WINDOWS)) {
     const page = await open(t, engine, { params: live, time: NOON, width, height })
-    const pixels = await page.locator('#bend').evaluate(el =>
-      (el.clientWidth - el.clientHeight) * el.step / (el.max - el.min))
-    expectThat(`how many pixels wide is concavity 0 on a ${device}?`, pixels >= 3.5, 'at least 3.5', pixels)
+    const marks = await page.locator('.scale small').evaluateAll(els => els.map(el => {
+      el.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+      const { left, right, top } = el.getBoundingClientRect()
+      const mark = getComputedStyle(el, '::before') // that's as wide as the line is thick
+      return { c: +el.style.getPropertyValue('--c'), left, right, top, line: parseFloat(mark.width),
+        start: top + parseFloat(mark.top), middle: left + parseFloat(mark.left) + parseFloat(mark.width)/2 }
+    }))
+    expect(`what are they for on a ${device}?`, marks.map(({ c }) => c), [-1, 0])
+    for (const { c, left, right, top, line, start, middle } of marks) {
+      const [x, y] = await handle(page, c)
+      expectThat(`put the handle at ${c}; how far is what it says there from the middle of the handle?`,
+        Math.abs((left + right)/2 - x) < 1 && 8 < top - y && top - y < 24, 'right below it', [(left + right)/2 - x, top - y])
+      expectThat('where is the mark?', Math.abs(middle - x) < 1, 'right there', middle - x)
+      expectThat('how far does it reach into the line?', y + line/2 - start >= 0.5, 'at least half a pixel', y + line/2 - start)
+    }
+    expectThat('how much room is there between those?', marks[1].left - marks[0].right >= 4, 'at least 4px',
+      marks[1].left - marks[0].right)
     await page.context().close()
   }
 })
 
-test('there is nothing impossible on the slider', async t => {
-  for (const params of [live, live.replace('$100', '$0').replace('vfin=$0', 'vfin=$100')]) {
+test('the handle of the slider covers up the mark behind it, also when it is grayed out', async t => {
+  const page = await open(t, engine, { params: won, time: NOON, reducedMotion: 'reduce' })
+  const [x, y] = await handle(page, 0)
+  const clip = { x: x - 4, y: y + 2, width: 8, height: 8 }
+  const before = await page.screenshot({ clip })
+  await page.addStyleTag({ content: '.scale small { display: none }' })
+  expect('open one that was won at concavity 0 and remove the marks; does the handle look the same?',
+    before.equals(await page.screenshot({ clip })), true)
+})
+
+test('you can also read what the marks on the slider say when that has the focus', async t => {
+  for (const [device, [width, height]] of Object.entries(WINDOWS)) {
+    const page = await open(t, engine, { params: live, time: NOON, width, height })
+    await page.field('concavity').focus()
+    await page.keyboard.press('Tab')
+    expect('Tab from the concavity; where does that get you?', await page.focused(), 'bend')
+    const [outline, ...words] = await page.locator('#bend, .scale small').evaluateAll(([bend, ...marks]) => {
+      const { outlineOffset, outlineWidth } = getComputedStyle(bend)
+      const pen = document.createElement('canvas').getContext('2d')
+      return [bend.getBoundingClientRect().bottom + parseFloat(outlineOffset) + parseFloat(outlineWidth),
+        ...marks.map(el => { // where its tallest letter starts
+          const { font } = getComputedStyle(el), { top, height } = el.getBoundingClientRect()
+          pen.font = font
+          const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down, actualBoundingBoxAscent: tall } =
+            pen.measureText(el.lastChild.textContent)
+          return top + (height - up - down)/2 + up - tall
+        })]
+    })
+    expectThat(`how far down does its outline go on a ${device}?`, outline <= Math.min(...words) + 0.5,
+      `no further than ${Math.min(...words)}`, outline)
+    await page.context().close()
+  }
+})
+
+test('screen readers also say where the marks on the slider are', async t => {
+  const page = await open(t, engine, { params: live, time: NOON })
+  for (const [c, text] of await page.locator('.scale small').evaluateAll(els =>
+    els.map(el => [el.style.getPropertyValue('--c'), el.textContent]))) {
+    expectThat(`there is a mark at ${c}; what does it say?`, text.split(' ').includes(c), `something with ${c} in it`, text)
+  }
+})
+
+// Those are what people are most likely to want
+test('the marks on the slider are easy to hit', async t => {
+  for (const [device, [width, height]] of Object.entries(WINDOWS)) {
+    const page = await open(t, engine, { params: live, time: NOON, width, height })
+    const pixels = await page.locator('#bend').evaluate(el =>
+      (el.clientWidth - el.clientHeight) * el.step / (el.max - el.min))
+    expectThat(`how many pixels wide is each concavity on a ${device}?`, pixels >= 3.5, 'at least 3.5', pixels)
+    await page.context().close()
+  }
+})
+
+test('there is nothing impossible on the slider unless one of the prices is zero or less', async t => {
+  for (const params of [live.replace('$0', '$1'), live.replace('$100', '$1').replace('$0', '$100')]) {
     const page = await open(t, engine, { params, time: NOON })
     await page.locator('#bend').focus()
     await page.keyboard.press('Home')
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i <= 40; i++) {
       expect(`${params}, concavity ${await page.value('concavity')}; any complaints?`, await page.oops(), '')
       await page.keyboard.press('ArrowRight')
     }
@@ -1119,6 +1346,22 @@ test('there is nothing impossible on the slider', async t => {
       await page.locator('#bend').evaluate(el => el.value === el.max), true)
     expect('concavity in the URL vs in the field', await page.param('concavity'),
       await page.value('concavity'))
+  }
+})
+
+// Exponentials don't get to zero
+test('if one of them is, sliding too far is a mistake like any other', async t => {
+  for (const params of [live, live.replace('$100', '$0').replace('vfin=$0', 'vfin=$100')]) {
+    const page = await open(t, engine, { params, time: NOON })
+    await page.locator('#bend').focus()
+    for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowLeft')
+    expect(`${params}; slide it to just short of -1; concavity?`, await page.value('concavity'), '-0.9')
+    expect('any complaints?', await page.oops(), '')
+    await page.keyboard.press('ArrowLeft')
+    expectThat('slide it to -1', (await page.oops()) !== '', 'a complaint', await page.oops())
+    expect('is concavity flagged?', (await blamed(page)).includes('concavity'), true)
+    await page.keyboard.press('ArrowRight')
+    expect('slide it back; any complaints?', await page.oops(), '')
   }
 })
 
@@ -1270,7 +1513,7 @@ test('the complaint is next to a culprit and does not cover anything you can use
   for (const [device, [width, height]] of Object.entries(WINDOWS)) {
     const page = await open(t, engine, { params: live, time: NOON, width, height, reducedMotion: 'reduce' })
     for (const [name, mistake, right] of mistakes) {
-      if (name === 'twon') await page.locator('#buzz').click()
+      if (name === 'twon') await win(page)
       await page.field(name).fill(mistake)
       const replicata = `enter "${mistake}" for ${name} on a ${device}`
       expectThat(replicata, (await page.oops()) !== '', 'a complaint', '')
@@ -1332,7 +1575,7 @@ test('examples of datetimes stay in one piece', async t => {
     await enter('tfin', '2021-12-30 1pm')
     await enter('tfin', '1330')
     await page.field('tfin').fill('2021-12-30 13:30')
-    await page.locator('#buzz').click()
+    await win(page)
     await enter('twon', '1200')
     await page.context().close()
   }
@@ -1389,11 +1632,26 @@ test('each thing is announced once, not every second', async t => {
   await page.later(30)
   expect('make a mistake and wait 30 seconds; how many more announcements?', await changes() - mistaken, 0)
   await page.field('concavity').fill('0')
-  await page.locator('#buzz').click()
+  await win(page)
   const won = await changes()
-  await page.keyboard.type('bee')
   await page.later(30)
-  expect('win, type your name, and wait 30 seconds; how many more?', await changes() - won, 0)
+  expect('win and wait 30 seconds; how many more?', await changes() - won, 0)
+})
+
+// Because some screen readers read those out again whenever they change. So the price can't be the
+// description of the buzzer.
+test('what things are called and how they are described does not change every second',
+  { skip: engine !== 'chromium' && 'only Chromium has a way to look that up' }, async t => {
+  const page = await open(t, engine, { params: live, time: NOON })
+  const cdp = await page.context().newCDPSession(page)
+  const said = async () => (await cdp.send('Accessibility.getFullAXTree')).nodes
+    .filter(it => it.role?.value !== 'RootWebArea') // the title does change
+    .filter(it => it.properties?.some(({ name, value }) => name === 'focusable' && value.value))
+    .map(it => [it.role.value, it.name?.value, it.description?.value])
+  const before = await said()
+  expectThat('is there a buzzer?', before.some(([, name]) => name?.startsWith('Buzz in!')), 'yes', before)
+  await page.later(3)
+  expect('for everything that can have the focus, what is it 3 seconds later?', await said(), before)
 })
 
 test('a link with a typo in it says so', async t => {
@@ -1429,6 +1687,7 @@ test('a link with a piece missing says so', async t => {
     const { top, bottom } = await page.locator('#oops').evaluate(el => el.getBoundingClientRect().toJSON())
     expectThat('is it on the screen of a phone?', -1 < top && bottom < height + 1, `within 0 to ${height}`, [top, bottom])
     expect(`what does it say for ${name}?`, await page.value(name), '')
+    expect('does it say "undefined" anywhere?', (await page.content()).includes('undefined'), false)
     expect('are the buzzer and the copy button grayed out?',
       await page.locator('#buzz, #copy').evaluateAll(els => els.map(el => el.disabled)), [true, true])
   }
@@ -1516,7 +1775,7 @@ test('names of things stay in one piece, even in time zones with a long name', a
   for (const [device, [width, height]] of Object.entries(WINDOWS)) {
     const page = await open(t, engine, { params: live, time: NOON, width, height,
                                          tz: 'America/Argentina/Buenos_Aires' })
-    const broken = await page.locator('label, h2').evaluateAll(els => els.filter(el => {
+    const broken = await page.locator('label').evaluateAll(els => els.filter(el => {
       const range = document.createRange()
       range.selectNodeContents(el.firstChild)
       return range.getClientRects().length > 1
@@ -1615,6 +1874,18 @@ test('the name of the winner is big enough to read from afar but not too big for
       expectThat(`how big is the name on a ${device}, compared to a price of ${price}px?`,
         name >= price / 3, 'at least a third of that', name)
     }
+    await page.context().close()
+  }
+})
+
+test('the name of the winner is never smaller than when that was, however big the font is', async t => {
+  for (const device of ['tiny phone', 'phone']) for (const zoom of [1, 1.5, 2]) {
+    const [width, height] = WINDOWS[device]
+    const page = await open(t, engine, { params: won, time: NOON, width, height })
+    await page.addStyleTag({ content: `:root { font-size: ${100*zoom}% !important }` })
+    const [name, when] = await page.locator('#hero, #twon').evaluateAll(els =>
+      els.map(el => parseFloat(getComputedStyle(el).fontSize)))
+    expectThat(`make the font ${zoom} times as big on a ${device}; how big is the name?`, name >= when, `at least ${when}`, name)
     await page.context().close()
   }
 })
@@ -1758,35 +2029,39 @@ test('the page stays light in a browser that darkens everything',
 
 test('the clock ticks but nothing dances for people who prefer reduced motion', async t => {
   const page = await open(t, engine, { params: live, time: NOON, reducedMotion: 'reduce' })
-  const swings = () => page.locator('.swing').evaluateAll(els => els.map(el => getComputedStyle(el).rotate))
+  const swings = () => page.locator('.swing, #buzz').evaluateAll(els => els.map(el => getComputedStyle(el).rotate))
+  const moving = () => page.evaluate(() => document.getAnimations().length)
+  await page.field('hero').fill('bee')
   const before = await swings()
   await page.later(1)
-  expect('do the pie, the tail, and the boat hold still?', await swings(), before)
+  expect('type a name; do the pie, the tail, the boat, and the buzzer hold still?', await swings(), before)
+  expect('how many other things are moving?', await moving(), 0)
   await page.locator('#buzz').click()
-  expect('buzz in; how many things are flying around?',
-    await page.evaluate(() => document.getAnimations().length), 0)
+  expect('buzz in; how many things are flying around?', await moving(), 0)
 })
 
 test('usable with only a keyboard', async t => {
   const page = await open(t, engine, { params: live, time: NOON })
   await page.field('tini').focus()
-  for (const stop of ['copy', 'buzz']) {
+  for (const stop of ['copy', 'buzz', 'hero']) {
     await page.keyboard.press('Shift+Tab')
     expect('back up from the start time; where are you now?', await page.focused(), stop)
   }
-  await page.keyboard.press('Enter')
   await page.keyboard.type('bee')
-  await page.keyboard.press('Enter')
-  await page.keyboard.press('Enter')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Enter')
   await page.later(5)
-  expect('get to the buzzer, Enter, bee, Enter, Enter; price?', await page.price(), '$90.00')
-  expect('winner?', await page.value('hero'), 'bee')
+  expect('get to the name, bee, Enter, Enter, Enter; price?', await page.price(), '$90.00')
+  expect('winner?', await page.param('hero'), 'bee')
   expect('what is in the clipboard?', await page.evaluate(() => window.pasteboard), await page.link())
   await page.locator('#undo').click()
   await page.field('tini').focus()
   const stops = []
   for (let i = 0; i < 5; i++) { await page.keyboard.press('Tab'); stops.push(await page.focused()) }
   expect('from the start time, where does Tab get you?', stops, ['tfin', 'vini', 'vfin', 'concavity', 'bend'])
+  await page.field('hero').focus()
+  for (let i = 0; i < 3; i++) await page.keyboard.down('Tab') // that's what it does till you let go
+  await page.keyboard.up('Tab')
+  expect('and if you hold it down, starting from the name?', await page.focused(), 'tini')
 })
 
 test('screen readers get each number once and not the flaps that it is made of', async t => {
@@ -1797,7 +2072,17 @@ test('screen readers get each number once and not the flaps that it is made of',
   expect('listen to the title', await page.getByRole('heading', { name: 'Clauction', exact: true }).count(), 1)
 })
 
-// After typing your name, Enter gets you from there straight to the button
+// Chrome would tell them -0.699999988079071, and the slider only goes up to 2
+test('screen readers say the same concavity for the slider as for the field', async t => {
+  const page = await open(t, engine, { params: live, time: NOON })
+  for (const c of ['-0.7', '5']) {
+    await page.field('concavity').fill(c)
+    expect(`type concavity ${c}; what is the slider at?`,
+      await page.locator('#bend').getAttribute('aria-valuetext'), c)
+  }
+})
+
+// Buzzing in gets you straight to the button
 test('screen readers also say why to copy the link, not just that you can', async t => {
   const page = await open(t, engine, { params: won, time: NOON })
   const [why, ...said] = await page.locator('#why, #copy, #send').evaluateAll(([p, ...buttons]) =>
@@ -1810,7 +2095,7 @@ test('screen readers announce the win, with the price, and the end', async t => 
     (await page.locator('[role=status]').ariaSnapshot()).replace(/^- status:?/, '').trim()
   const page = await open(t, engine, { params: live, time: NOON })
   expect('what is announced before anyone wins?', await status(page), '')
-  await page.locator('#buzz').click()
+  await win(page)
   expectThat('and when someone does, at $90.00?', (await status(page)).includes('$90.00'),
     'something with $90.00 in it', await status(page))
   const late = await open(t, engine, { params: live, time: NOON + 5399 })
@@ -1828,7 +2113,7 @@ for (const engine of browsers.engines) test(`sliding the slider bends the curve 
   const straight = await road()
   await page.mouse.move(...await handle(page, 0))
   await page.mouse.down()
-  for (const c of ['-0.9', '0.9']) {
+  for (const c of ['-0.9', '2']) {
     await page.mouse.move(...await handle(page, c), { steps: 5 })
     expectClose(`slide it to ${c}; concavity?`, +await page.value('concavity'), +c, 0.06)
     expectThat('did the curve move?', await road() !== straight, 'not a straight line anymore', await road())
@@ -1836,6 +2121,15 @@ for (const engine of browsers.engines) test(`sliding the slider bends the curve 
   await page.mouse.up()
   expect('let go; concavity in the URL vs in the field', await page.param('concavity'),
     await page.value('concavity'))
+  await page.field('concavity').fill('5')
+  await page.later(1)
+  await page.mouse.move(...await handle(page, 2))
+  await page.mouse.down()
+  for (const c of [0.8, 2]) await page.mouse.move(...await handle(page, c), { steps: 5 })
+  await page.mouse.up()
+  await page.later(1)
+  expect('type 5, which is as far as the slider goes, slide it down and back up, and let go; in the URL vs in the field',
+    await page.param('concavity'), await page.value('concavity'))
 })
 
 test('no errors, no warnings, and nothing from other sites', () => {

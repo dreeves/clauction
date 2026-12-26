@@ -4,7 +4,7 @@ import { blerp, places, clauction, defaults, local, zulu, zstamp, wall, dhms, te
   from './blerp.js'
 
 const $ = id => document.getElementById(id)
-const fields  = document.querySelectorAll('input[name]')
+const fields  = document.querySelectorAll('input[name]:not(#hero)')
 const pickers = document.querySelectorAll('.picker input')
 const terms   = document.querySelectorAll('#terms input, #curve input')
 const timers  = document.querySelectorAll('.timer')
@@ -25,16 +25,19 @@ let timer                // for the next tick or, if something's wrong, the comp
 let saver                // for the URL
 let step = 'replaceState' // or 'pushState', if that should be a new step in the browser's history
 
+const won = () => 'twon' in params // only the buzzer does that
+
 // Until someone hits the buzzer, it's always about to be won right now. (If there's a winner but
 // no time then somebody broke the link, so don't fill that in.)
 const shown = () => params.hero ? params : { twon: clock, ...params }
 
 const link = () => new URL(query(params), location).href
 
-// The last link that you got or gave: the one that got you here or, if you've copied or sent any
-// since then, the last one of those. Plus the last one that you copied, known.copy, and the last
-// one that you sent, known.send. The browser remembers them if you reload the page.
-let known = history.state ?? { url: link() }
+// The last link that you got or gave, known.url: the one that got you here or, if you've copied or
+// sent any since then, the last one of those. And whether that's one that you got, known.got. Plus
+// the last one that you copied, known.copy, and the last one that you sent, known.send. The browser
+// remembers them if you reload the page.
+let known = history.state ?? { url: link(), got: search !== '' }
 
 // The URL waits till there haven't been any changes for a fifth of a second because browsers
 // don't let a page change its URL more than 100 or so times in 10 seconds
@@ -45,6 +48,7 @@ function set(changes) {
   tick()
 }
 function save() {
+  if (link() === location.href) return history.replaceState(known, '') // that's no step at all
   history[step](known, '', link())
   step = 'replaceState'
 }
@@ -63,6 +67,7 @@ function tick() {
     timer = setTimeout(tick, 1000 - Date.now() % 1000)
   } catch (e) {
     $('buzz').disabled = $('copy').disabled = $('send').disabled = true
+    $('hero').disabled = !won() // the complaint may be on top of it, unless that's about "won at"
     timer = setTimeout(complain, 1000, e.message, e.fields ?? reportError(e))
   }
 }
@@ -108,35 +113,39 @@ const [W, H, LEDGE] = [box.width + 2*box.x, box.height, -box.x]
 
 /* ---------------------------------- show ---------------------------------- */
 
-// Put x there but only if it's new. Otherwise browsers announce it again, or take down their
-// message about the missing name, or forget which month you got to in their calendar.
+// Put x there but only if it's new. Otherwise browsers announce it again, or forget which month
+// you got to in their calendar.
 const put = (el, key, x) => { if (el[key] !== x) el[key] = x }
 
 function render() {
   const p = shown()
-  const won = 'twon' in params
   for (const el of fields) put(el, 'value', local(p[el.name] ?? '')) // blank if it's missing from the URL
   put($('bend'), 'value', `${+p.concavity}`)
-  for (const el of terms) el.disabled = won
-  $('hero').disabled = $('twon').disabled = $('undo').disabled = !won
-  $('twon').closest('.field').setAttribute('aria-hidden', !won) // till then it's just a clock
-  $('buzz').setAttribute('aria-disabled', won) // it looks grayed out but hitting it is harmless
+  $('bend').setAttribute('aria-valuetext', p.concavity ?? '') // Chrome's own would be -0.699999988079071
+  for (const el of terms) el.disabled = won()
+  $('twon').disabled = $('undo').disabled = !won()
+  $('twon').closest('.field').setAttribute('aria-hidden', !won()) // till then it's just a clock
+  $('buzz').setAttribute('aria-disabled', won()) // it looks grayed out but hitting it is harmless
   const news = known.url !== link()
   document.body.classList.toggle('news', news)
   for (const how of ['copy', 'send']) $(how).dataset.done = !news && known[how] === known.url
 
   const c = clauction(p)
   const price = c.price(c.twon)
-  document.body.classList.toggle('won', won)
-  document.body.classList.toggle('over', !won && c.twon >= c.tfin)
+  document.body.classList.toggle('won', won())
+  document.body.classList.toggle('over', !won() && c.twon >= c.tfin)
+  $('hero').disabled = false
   $('buzz').disabled = c.twon < c.tini
-  $('copy').disabled = !$('hero').checkValidity() // there's no use in sending a win without a name
+  // Nobody needs a win without a name. And as long as your name's in there but you haven't buzzed
+  // in, there's no point in giving anyone the link that you got, because your name isn't in that.
+  const named = $('hero').validity.valid
+  $('copy').disabled = won() ? !named : named && !news && known.got
   $('send').disabled = $('copy').disabled || !navigator.share // not all browsers have that
   for (const el of pickers) put(el, 'valueAsNumber', 1000 * wall(c[el.dataset.for]))
   $('lasts').textContent = `+${dhms(c.tfin - c.tini)}`
   put($('hammer'), 'textContent', price) // that announces it
   document.title = `${price} Clauction`
-  showBoard(c, won)
+  showBoard(c)
   showDial(c)
   showCurve(c)
 }
@@ -167,10 +176,10 @@ function show(board, strings) {
   board.setAttribute('aria-label', strings.join(''))
 }
 
-function showBoard(c, won) {
+function showBoard(c) {
   show($('vnow'), [c.upre, ...c.number(c.twon), c.upost])
   for (const el of timers) {
-    const left = won ? 0 : Math.max(0, c[el.dataset.for] - c.twon) // once it's won it's over
+    const left = won() ? 0 : Math.max(0, c[el.dataset.for] - c.twon) // once it's won it's over
     show(el.querySelector('.flaps'), dhms(left).match(/\d+|\D+/g))
     el.setAttribute('aria-hidden', left === 0) // it also gets grayed out
   }
@@ -241,9 +250,11 @@ for (const el of fields) el.oninput = () => set({ [el.name]: zulu(el.value) })
 for (const el of pickers) {
   el.oninput = () => set({ [el.dataset.for]: zulu(el.value.replace('T', ' ')) })
 }
-// You can see what the slider does while you're sliding it but it doesn't count till you let go
+// You can see what the slider does while you're sliding it but it doesn't count till you let go.
+// (If you let go right where it was then browsers don't call that a change. But if someone had
+// typed 5 then it was at 2, which is as far as it goes, and now 2 is what it is.)
 $('bend').oninput = () => { params.concavity = $('bend').value; tick() }
-$('bend').onchange = () => set({})
+$('bend').onchange = $('bend').onpointerup = () => set({})
 
 // Changing the terms or the curve makes it a different clauction. The first time that happens
 // in each of those houses, it's a new step in the browser's history so that the back button gets
@@ -261,52 +272,67 @@ onpopstate = () => {
 let unbent = params.concavity
 $('bend').onpointerdown = () => { unbent = params.concavity }
 $('bend').onpointercancel = () => {
-  step = 'replaceState'
   watch('curve')
   set({ concavity: unbent })
 }
 
-// Buzz in. If you've already won then you still have. On a small screen, scroll to where you can
-// see what's next, all the way to the copy button or, if there's not enough room, starting with
-// the winner. But not till you've stopped hitting the buzzer for a second, or else you'd hit
+// You can type your name ahead of time, to be ready. Till you've won, that's not part of the
+// clauction, or else you could send people a link that looks like you have. If you leave before
+// that and come back then the browser has filled it in again.
+$('hero').value = params.hero || $('hero').value
+$('hero').oninput = () => won() ? set({ hero: $('hero').value }) : tick()
+
+// Hitting Enter after your name gets you to the buzzer but it's not buzzing in. On a phone it's
+// how you make the keyboard go away, even if it hasn't started yet and there's no getting to the
+// buzzer. (If you hit Enter without typing your name then the browser says so itself.)
+$('hero').form.onsubmit = e => {
+  e.preventDefault()
+  $('hero').blur()
+  $('buzz').focus()
+}
+// And not letting go of Enter right away isn't hitting whatever gets the focus next
+onkeydown = e => !(e.repeat && e.key === 'Enter')
+
+// Buzz in. If there's no name then the browser says so, and if you've already won then you still
+// have. The next thing to do is send people the link. On a phone there's a button for just that.
+// Otherwise the second focus here does nothing. On a small screen, scroll to where you can see
+// all that. But not till you've stopped hitting the buzzer for a second, or else you'd hit
 // whatever is in that spot by then, like the undo button. And winning is never a new step in the
 // browser's history, not even if you've just moved the slider and put it back.
 let scroller
 $('buzz').onclick = () => {
+  if (!$('hero').reportValidity()) return
   step = 'replaceState'
-  set({ twon: shown().twon })
-  $('hero').focus({ preventScroll: true })
+  set({ twon: shown().twon, hero: $('hero').value })
+  $('copy').focus({ preventScroll: true })
+  $('send').focus({ preventScroll: true })
   clearTimeout(scroller)
   scroller = setTimeout(() => $('buzz').closest('.floor').scrollIntoView({ block: 'nearest' }), 1000)
 }
-
-// After you type your name and hit Enter, the next thing to do is send people the link. On a
-// phone there's a button for just that. Otherwise the last line here does nothing. (If you hit
-// Enter without typing your name then the browser says so itself.)
-$('hero').form.onsubmit = e => {
-  e.preventDefault()
-  $('copy').focus()
-  $('send').focus()
-}
-// Until you've typed your name, those buttons are grayed out. If you hit them anyway then what
-// you're really hitting is the box that they're in, and the browser says what's missing.
-$('copy').parentElement.onclick = () => $('hero').reportValidity()
-// Undoing a win is a new step in the browser's history, in case it was a mistake. And the focus
-// has to go somewhere, but not to the buzzer because then hitting Enter twice would win it again.
-// If you're not using a keyboard then nothing should move.
+// Undoing a win is a new step in the browser's history, in case it was a mistake. The name stays
+// so you can have another go. And the focus has to go somewhere, but not to the buzzer because
+// then hitting Enter twice would win it again. So it goes to the button to copy the link or, if
+// that's grayed out so that the last line here does nothing, to the price. If you're not using a
+// keyboard then nothing should move.
 $('undo').onclick = () => {
   clearTimeout(scroller)
   step = 'pushState'
   delete params.twon
   set({ hero: '' })
+  document.querySelector('.board').focus({ preventScroll: true })
   $('copy').focus({ preventScroll: true })
+}
+// If you hit those buttons while they're grayed out then what you're really hitting is the box
+// that they're in, and that gets you to what's missing: your name or the buzzer
+$('copy').parentElement.onclick = () => {
+  if ($('copy').disabled && $('hero').reportValidity()) $('buzz').focus()
 }
 // Give people the link, one way or the other. If that crashes then nobody has it yet.
 const give = (how, way) => {
   $(how).onclick = async () => {
     const url = link()
     await way(url)
-    known = { ...known, url, [how]: url }
+    known = { ...known, url, got: false, [how]: url }
     set({})
   }
 }

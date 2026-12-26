@@ -58,11 +58,13 @@ Notes from the 2026-12-25 rewrite, by Opus 5.6:
 
 **What to know before changing things.**
 * The whole state of a clauction is `params`, which is what's in the URL, as strings. It's been won if and only if it has a `twon`.
-* What's typed goes in `params` as is, even if it makes no sense, except that datetimes get translated to Zulu. Then `clauction(params)` crashes with a message and the names of the fields to blame. Those crashes are the validation. There isn't any other, except that a win without a name can't be copied or sent. If you try anyway, or hit Enter in that field, then the browser itself says that there has to be one.
+* What's typed goes in `params` as is, even if it makes no sense, except that datetimes get translated to Zulu. Then `clauction(params)` crashes with a message and the names of the fields to blame. Those crashes are the validation. There isn't any other, except that there's no buzzing in without a name. The browser itself says so. And if you clear the name after you've won then you can't copy or send the link.
+* Your name is the one thing that doesn't go in `params` as soon as it's typed. It has to wait till you buzz in. Otherwise the link would say who's won when nobody has. So till then, if all there is to send is the link that you got, the buttons for that are grayed out.
+* What rocks back and forth is what to do next: the buzzer once you've typed your name, then the buttons for sending the link.
 * If there's nothing in the URL you get the defaults. If anything's missing, even just `&hero=`, that's a mistake like any other. That's how you can tell that a link got cut off.
 * The scenery moves by way of three custom properties, `--s`, `--t`, and `--tock`. See the top of clauction.css.
 * The words on the page are a human's, so leave them alone. The comment above each says what it's for. The complaints in blerp.js are still in Latin, except for the numbers in front, which are a human's too. The comment above each says what it means.
 * No canonical link and no og:url, ever. See the comment in index.html.
 * No double hyphens in the comments in art.svg, not even for naming a custom property. That's an XML syntax error and all the drawings disappear.
-* In the quals time stands still, except for CSS transitions, animations, and smooth scrolling, none of which happen with `reducedMotion`. `page.later(3)` makes it 3 seconds later.
+* In the quals time stands still, except for CSS transitions, animations, and smooth scrolling, none of which happen with `reducedMotion`. `page.later(3)` makes it 3 seconds later. A person takes a second or so between steps, and the URL gets saved in the meantime, so say so wherever that could matter.
 * The footer has a version tag. Bump it by hand.

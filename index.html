@@ -89,7 +89,7 @@
     </div>
   </div>
   <!-- What screen readers call the board with the price on it, i.e., "current price" -->
-  <div class="board" role="group" aria-label="current price">
+  <div class="board" role="group" aria-label="current price" tabindex="-1">
     <div id="vnow" class="flaps" role="img"></div>
     <!-- Label for the countdown to the start, i.e., "starts in", as in "starts in
          12m 34s". This gets grayed out when it's down to zero. -->
@@ -98,17 +98,17 @@
     <p class="timer" data-for="tfin">ends in <b class="flaps" role="img"></b></p>
   </div>
   <div class="floor">
-    <!-- The buzzer, for stopping the clock at the current price, i.e., "Mine!" That's what
-         bidders in Dutch auctions traditionally shout: "Mijn!" And, smaller, for people who've
-         never heard of those, how it works: "at this price". In 13 characters or so, or else it
-         doesn't fit. -->
-    <button id="buzz">Buzz in! <small>at this price</small></button>
     <form class="field">
       <label for="hero">winner</label>
       <!-- The pattern is anything but nothing but spaces -->
       <input id="hero" name="hero" placeholder="your name here, hurry!" required pattern=".*\S.*"
              autocomplete="name" enterkeyhint="done">
     </form>
+    <!-- The buzzer, for stopping the clock at the current price, i.e., "Mine!" That's what
+         bidders in Dutch auctions traditionally shout: "Mijn!" And, smaller, for people who've
+         never heard of those, how it works: "at this price". In 13 characters or so, or else it
+         doesn't fit. -->
+    <button id="buzz">Buzz in! <small>at this price</small></button>
     <div class="field">
       <label for="twon">won at</label>
       <input id="twon" name="twon" autocomplete="off" aria-errormessage="oops">
@@ -117,9 +117,10 @@
     </div>
     <!-- Explain that nobody else can see what you do here, like winning or changing
          something, until you send them the new link, because the whole clauction is in the link
-         and nowhere else. And if more than one person buzzes in then the earliest "won at" wins.
-         (With just "first", people might think it's whoever's first to send the link.) All in 110
-         characters or so, or else it doesn't fit. -->
+         and nowhere else. I.e., "The price falls till someone buzzes in. Nobody knows that you did
+         till you send them the new link!" Or that if more than one person buzzes in then the
+         earliest "won at" wins. (With just "first", people might think it's whoever's first to
+         send the link.) All in 110 characters or so, or else it doesn't fit. -->
     <p id="why"></p>
   </div>
 </section>
@@ -129,21 +130,21 @@
 <div class="give">
   <button id="copy" aria-describedby="why" aria-live="polite">
     <!-- Button to copy the link to this clauction, i.e., "Copy link" -->
-    <span class="todo">Copy URL</span>
+    <span class="ready">Copy URL</span>
     <!-- What that button says after you've copied it, till the link changes, with what to
          do next, i.e., "Copied! Now paste it." In 25 characters or so, or else it doesn't fit. -->
     <span class="done">Copied!</span>
   </button>
   <button id="send" aria-describedby="why" aria-live="polite">
     <!-- Button, on phones only, to pick someone to send the link to, i.e., "Send link" -->
-    <span class="todo">Share link</span>
+    <span class="ready">Share link</span>
     <!-- What that button says after you've sent it, till the link changes, i.e., "Sent!" -->
     <span class="done">Sent!</span>
   </button>
 </div>
 
 <!-- The terms: when it starts and ends and at what price -->
-<section id="terms" class="house" aria-labelledby="sign">
+<section id="terms" class="house">
   <svg class="gable" aria-hidden="true"><use href="art.svg#trapgevel"/></svg>
   <svg class="attic" viewBox="-60 -30 120 110" aria-hidden="true">
     <use href="art.svg#beam"/>
@@ -151,17 +152,13 @@
   </svg>
   <div class="floor">
     <svg class="awning" aria-hidden="true"><use href="art.svg#awning"/></svg>
-    <!-- Sign that says that all this is up to the seller, i.e., "seller's terms". Without it,
-         people who only know ordinary auctions type the most that they'd pay in "end value" and
-         send that. In 16 characters or so, or else it doesn't fit. -->
-    <h2 id="sign">Parameters</h2>
     <div class="field">
       <label for="tini">start time <small id="zone"></small></label>
       <input id="tini" name="tini" autocomplete="off" aria-errormessage="oops">
       <span class="picker button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="art.svg#calendar"/></svg>
         <!-- What screen readers call the date/time picker for the start time -->
-        <input type="datetime-local" data-for="tini" tabindex="-1" aria-label="Start time">
+        <input type="datetime-local" data-for="tini" autocomplete="off" tabindex="-1" aria-label="Start time">
       </span>
     </div>
     <div class="field">
@@ -173,7 +170,7 @@
       <span class="picker button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="art.svg#calendar"/></svg>
         <!-- What screen readers call the date/time picker for the end time -->
-        <input type="datetime-local" data-for="tfin" tabindex="-1" aria-label="End time">
+        <input type="datetime-local" data-for="tfin" autocomplete="off" tabindex="-1" aria-label="End time">
       </span>
     </div>
     <div class="field">
@@ -202,12 +199,16 @@
   <div class="floor">
     <svg class="awning" aria-hidden="true"><use href="art.svg#awning"/></svg>
     <div class="field">
-      <!-- Say what some concavities mean, i.e., "0 steady, -1 exp". In the usability tests,
-           "0 linear" meant nothing to people who just want to sell a pie. -->
-      <label for="concavity">concavity <small>-1 is exp decay</small></label>
+      <label for="concavity">concavity</label>
       <input id="concavity" name="concavity" autocomplete="off" aria-errormessage="oops">
-      <!-- Anything more extreme than this has to be typed in. At -1 it can't get to $0. -->
-      <input id="bend" type="range" min="-0.9" max="0.9" step="0.1" aria-label="concavity">
+      <!-- Anything more extreme than this has to be typed in. There's a mark at --c, for some
+           concavities c. Only screen readers get those as numbers. From -1 on down there's no
+           getting to $0. -->
+      <div class="scale">
+        <input id="bend" type="range" min="-2" max="2" step="0.1" autocomplete="off" aria-label="concavity">
+        <small style="--c:-1"><span>-1 </span>exp</small>
+        <small style="--c:0"><span>0 </span>linear</small>
+      </div>
     </div>
     <!-- What's scaled to 0 is hidden till there's a clauction and it's clear where it goes -->
     <div id="plot" role="img">
@@ -244,7 +245,7 @@
     <svg viewBox="-100 -320 200 330"><use href="art.svg#elm" transform="scale(-1 1)"/></svg>
   </div>
   <svg class="boot" viewBox="-80 -66 160 80" aria-hidden="true"><use href="art.svg#boot" class="swing"/></svg>
-  <p><a href="https://github.com/dreeves/clauction">Source</a> · <a href="https://dreeves.github.io/clauction/sourcery.html">Sourcery</a> · v2026.12.25-f</p>
+  <p><a href="https://github.com/dreeves/clauction">Source</a> · <a href="https://dreeves.github.io/clauction/sourcery.html">Sourcery</a> · v2026.12.25-g</p>
 </footer>
 
 <!-- The sky, plus tulip petals that rain down when there's a winner -->

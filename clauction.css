@@ -109,11 +109,14 @@ button:active, .button:active { --down: var(--up); }
   cursor: default; opacity: .7; -webkit-text-fill-color: var(--ink);
   background: transparent; border-style: dashed; box-shadow: none; translate: none;
 }
-:focus-visible, .picker:focus-within { /* it goes around the front edge too */
+:focus-visible, .picker:focus-within, #buzz:focus { /* it goes around the front edge too */
   outline: .1875rem solid var(--delft); outline-offset: calc(.125rem + var(--up, 0rem));
 }
 
-.field { position: relative; display: flex; flex-wrap: wrap; gap: .5rem; }
+.field {
+  position: relative; display: flex; flex-wrap: wrap; gap: .5rem;
+  overflow-anchor: none; /* or else some browsers scroll by a pixel when our font arrives */
+}
 .field + .field { margin-top: .5rem; }
 .field label {
   width: 100%; margin-bottom: -.3125rem;
@@ -135,18 +138,28 @@ button:active, .button:active { --down: var(--up); }
 }
 .picker input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: inherit; }
 
-/* The slider has a mark in the middle, for a straight line, and a handle that looks like the
-   Dutch road sign for a priority road. Only the handle does anything so that a stray tap next to
-   it can't change the curve. It has a wide see-through border to make it easier to get hold of.
-   (Browsers insist on separate rules for the handle.) */
+/* The slider has a handle that looks like the Dutch road sign for a priority road. Only the
+   handle does anything so that a stray tap next to it can't change the curve. It has a wide
+   see-through border to make it easier to get hold of. (Browsers insist on separate rules for
+   the handle.) */
+#curve label { flex: 1; margin: 0; align-self: center; }
 #concavity { flex: 0 1 5rem; }
+.scale { position: relative; isolation: isolate; flex: 1 0 calc(100% + 1.5rem); margin: 0 -.75rem; padding-bottom: .5625rem; }
 #bend {
-  flex: 1 1 6rem; margin-right: -.75rem; appearance: none; padding: 0; border: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(var(--ink) 0 0) 50% / .1875rem .9375rem no-repeat,
-    linear-gradient(var(--ink) 0 0) 50% / calc(100% - 1.5rem) .1875rem no-repeat;
+  display: block; appearance: none; padding: 0; border: 0;
+  pointer-events: none; outline-offset: -.5rem; /* that's right between the handle and the words */
+  background: linear-gradient(var(--ink) 0 0) 50% / calc(100% - 1.5rem) .1875rem no-repeat;
 }
+.scale small { /* right below the middle of the handle, which is 2.75rem wide, if that's at --c */
+  position: absolute; z-index: -1; bottom: 0; translate: -50%;
+  left: calc(1.375rem + (100% - 2.75rem) * (var(--c) + 2) / 4);
+}
+.scale small::before { /* the mark, which starts behind the line */
+  content: ""; position: absolute; bottom: calc(100% - .25rem); left: calc(50% - .09375rem);
+  width: .1875rem; height: 1.125rem; background: var(--ink);
+}
+.won .scale { opacity: .7; }
+.won #bend { opacity: 1; } /* or else you could see the mark through the handle */
 #bend:enabled { cursor: pointer; }
 #bend::-webkit-slider-thumb {
   appearance: none; width: 2.75rem; height: 2.75rem; rotate: 45deg;
@@ -195,7 +208,7 @@ main {
 #klok  { grid-area: klok;  --gable: var(--brick); }
 #terms { /* scroll there and, if it fits, what's above it is in view too */
   grid-area: terms; --gable: var(--leaf);
-  scroll-margin-top: calc(max(5rem, 100svh - 25.75rem) - var(--strip));
+  scroll-margin-top: calc(max(5rem, 100svh - 23.625rem) - var(--strip));
 }
 #terms:target input { animation: look 1.5s; } /* when you hit the button for a new one */
 @keyframes look { 25% { background: var(--sun); } }
@@ -213,13 +226,6 @@ main {
 }
 .awning { position: absolute; top: -.25rem; left: -.625rem; width: calc(100% + 1.25rem); height: 2.125rem; }
 
-#sign { /* it hangs under the awning and looks like the board with the price */
-  width: fit-content; margin: .125rem auto .5rem; padding: 0 .625rem;
-  font-size: .9375rem; font-weight: 600; text-align: center;
-  color: var(--white); background: var(--ink);
-  border: var(--line) solid var(--ochre); border-radius: .5rem; box-shadow: 0 0 0 .1875rem var(--ink);
-}
-
 .swing { /* by 9 degrees either way, unless it says otherwise */
   rotate: calc(1deg * var(--swing, 9) * var(--tock));
   transition: rotate 1s cubic-bezier(.45, 0, .55, 1);
@@ -230,7 +236,7 @@ main {
 #klok .gable { top: .4375rem; aspect-ratio: 344 / 290; }
 .tower { /* small enough, within reason, that you can see the buzzer without scrolling */
   position: relative; container-type: inline-size; margin: 8.5% auto 3.5%;
-  width: min(65%, max(8rem, 100svh - 17.5rem - 12%));
+  width: min(65%, max(5.5rem, 100svh - 21.5rem - 12%));
 }
 #dial { display: block; width: 100%; overflow: visible; }
 
@@ -280,7 +286,7 @@ main {
 }
 .won .sold, .over .unsold { visibility: visible; animation: stamp .35s cubic-bezier(.3, 0, .4, 1.4); }
 @keyframes stamp { from { scale: 2.4; opacity: 0; } }
-.stamp span { position: absolute; inset: 0; clip-path: inset(50%); overflow: hidden; } /* only for screen readers */
+.stamp span, .scale span { position: absolute; inset: 0; clip-path: inset(50%); overflow: hidden; } /* only for screen readers */
 
 /* ---------------------------------- price --------------------------------- */
 
@@ -333,7 +339,7 @@ main {
 .timer { /* if they don't both fit on one line then each gets its own */
   display: flex; align-items: center; gap: .25rem; font-size: clamp(.7rem, 3.9cqi, .8125rem);
 }
-.timer[aria-hidden=true] { opacity: .62; }
+.timer[aria-hidden=true], .field[aria-hidden=true] label { opacity: .62; }
 /* In an amount of time, each number is one flap, with room for at least two digits so that nothing
    moves when 10 turns into 9. The units are painted on the board, thin spaces and all. */
 .timer .flaps span { white-space: pre; }
@@ -349,13 +355,12 @@ main {
 #klok .floor {
   margin-top: -1rem; padding-top: 1.875rem; /* so nothing shows behind the board's corners */
   padding-bottom: 0; border-bottom: 0; /* because it goes on below that */
-  /* When you scroll there, you also get what's below it, and the first thing to give up its place
-     is the buzzer */
-  scroll-margin: calc(-6rem - var(--strip)) 0 var(--give);
+  /* When you scroll there, you also get what's below it but not the padding */
+  scroll-margin: calc(-1.875rem - var(--strip)) 0 var(--give);
 }
 #buzz {
   display: flex; flex-wrap: wrap; justify-content: center; align-content: center; align-items: baseline; column-gap: .5rem;
-  width: 100%; height: 3.75rem; padding: 0 .25rem; margin-bottom: .375rem; border-radius: 1rem;
+  width: 100%; height: 3.75rem; padding: 0 .25rem; margin: .75rem 0 1.125rem; border-radius: 1rem;
   font-size: 1.875rem; font-weight: 700; line-height: 1.1;
 }
 #buzz small { font-size: max(1.1875rem, 18.7px); } /* any smaller and white on this red is hard to read */
@@ -364,14 +369,23 @@ main {
   color: var(--white); background: var(--tulip);
   box-shadow: inset 0 .1875rem 0 #FF8B76, 0 calc(var(--up) - var(--down)) 0 var(--ink);
 }
-#klok .field { margin-top: .75rem; }
-#hero { height: 3.25rem; font-size: clamp(16px, 5.6vw, 1.375rem); font-weight: 600; }
+/* Whatever's next can't wait: first the buzzer, as soon as there's a name, and once you've won, the
+   buttons for giving people the link, till you do */
+form:valid + #buzz:not(:disabled, [aria-disabled=true]), .won.news .give button:enabled { animation: nudge 2s infinite; }
+@keyframes nudge { 50% { rotate: 0deg; } 60%, 80% { rotate: 1.5deg; } 70%, 90% { rotate: -1.5deg; } }
+#klok .field { align-items: center; }
+#klok label { width: auto; margin: 0; }
+#klok input { padding: 0 .5rem; }
+#hero { /* as big as it can be with room for "your name here, hurry!" */
+  height: 3.25rem; font-size: clamp(max(16px, 1rem), (100vw - 9.6rem) / 10.3, 1.375rem); font-weight: 600;
+  scroll-margin: calc(-1 * var(--strip)) 0 5.25rem; /* when you get there, so does the buzzer */
+}
 #hero::placeholder { font-weight: 500; }
-#twon { flex-basis: 13rem; } /* room for the seconds */
-#undo { flex: 1 0 auto; } /* on a tiny screen it goes on the next line */
+#twon { font-size: max(16px, 1rem); } /* any bigger and the seconds would be cut off on a phone */
+#undo { flex: 1 0 auto; } /* on a small one it goes on the next line */
 #klok .floor > p { margin-top: .75rem; font-size: .9375rem; text-wrap: balance; }
-.give { /* looks like part of the clock house */
-  position: relative; z-index: 1;
+.give { /* looks like part of the clock house, without a seam */
+  position: relative; z-index: 1; margin-top: -1px;
   display: flex; flex-wrap: wrap; gap: .5rem;
   padding: .5rem 1.125rem 1rem;
   background: var(--glaze); border: solid var(--ink); border-width: 0 var(--wall) var(--wall);
@@ -389,11 +403,11 @@ main {
 .news .give button:enabled { background: var(--ochre); }
 .give button:disabled { pointer-events: none; } /* so that .give gets the click */
 .give span { grid-area: 1 / 1; }
-[data-done=true] .todo, :not([data-done=true]) > .done { visibility: hidden; }
+[data-done=true] .ready, :not([data-done=true]) > .done { visibility: hidden; }
 
 /* ---------------------------------- curve --------------------------------- */
 
-#plot { margin-top: calc(24% + .75rem); touch-action: pan-y pinch-zoom; cursor: crosshair; } /* room for the flag */
+#plot { margin-top: calc(24% + .6875rem); touch-action: pan-y pinch-zoom; cursor: crosshair; } /* room for the flag */
 #plot svg { display: block; width: 100%; overflow: visible; pointer-events: none; }
 .hill { fill: var(--meadow); }
 .road, .sea { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -404,8 +418,9 @@ text.vfin { text-anchor: end; }
 #plot text { font-size: 15px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--glaze); stroke-width: 5; stroke-linejoin: round; }
 .peek path { stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 1 4; stroke-linecap: round; }
 .peek circle { fill: var(--delft); stroke: var(--white); stroke-width: 2; }
-#peek { /* two lines, plus a third one on top of the padding for when there are lots of decimal places */
-  container-type: inline-size; margin: .375rem 0 -1.125rem; min-height: 3.75em;
+#peek { /* two lines, plus a third one on top of the padding for when there are lots of decimal places,
+           plus a hair because that one can come out a 60th of a pixel taller than it should be */
+  container-type: inline-size; margin: .375rem 0 -1.125rem; min-height: 3.76em;
   font-size: .9375rem; line-height: 1.25;
 }
 #peek span { /* right below the dot, or as close to that as possible without sticking out */
@@ -503,20 +518,19 @@ footer a { white-space: nowrap; color: inherit; border-radius: .25rem; outline-c
   .timer .flaps { --size: 1.25rem; }
 
   #klok .floor {
-    display: grid; grid-template: auto auto minmax(3.125rem, auto) / 9.5rem minmax(0, 1fr);
+    display: grid; grid-template: auto auto minmax(3.125rem, auto) / minmax(0, 1fr) 9.5rem;
     gap: .625rem 1rem; align-items: center;
     padding-bottom: 1.125rem; border-bottom: var(--wall) solid var(--ink); scroll-margin: 0;
   }
-  #buzz { grid-row: span 2; align-self: stretch; height: auto; font-size: 2.125rem; border-radius: 1.25rem; }
-  #klok .field { margin: 0; align-items: center; }
-  #klok .field label { width: 3.5rem; margin: 0; }
+  #buzz { grid-area: 1 / 2 / span 2; align-self: stretch; height: auto; margin: 0 0 .375rem; font-size: 2.125rem; border-radius: 1.25rem; }
+  #klok label { width: 3.5rem; }
   #hero { font-size: 1.75rem; }
-  .give { /* in the lower left corner of that */
-    grid-area: klok; align-self: end; width: 9.5rem; margin: calc(1.125rem + var(--wall));
+  .give { /* in the lower right corner of that */
+    grid-area: klok; place-self: end; width: 9.5rem; margin: calc(1.125rem + var(--wall));
     padding: 0; border: 0; background: none;
   }
   #send { display: none; }
-  #klok .floor > p { grid-column: 2; margin: .375rem 0 0; font-size: .875rem; }
+  #klok .floor > p { margin: .375rem 0 0; font-size: .875rem; }
 
   #curve { margin-left: calc(-1 * var(--wall)); }
   .sky svg:nth-child(2) { width: 8rem; top: 4.5rem; left: 88%; }

@@ -4,7 +4,14 @@ Hosted at:
 https://dreeves.github.io/clauction/
 
 
+## Possible Next Tasks
 
+- [GRA] If vfin=0, gray out disallowed parts of the concavity slider rather than give an error.
+- [BAE] Backend like tauction aka sealreveal.
+- [NOM] Naming the auction like in tauction; probably a blurb too.
+- [WON] Move the current time somewhere more subtle and have the "won at" field blank until someone actually wins.
+- [SLI] Sliders should let you click anywhere on the slider to jump there, though not sure how much this matters.
+- [STA] The starts-in number should go negative and tell you how long ago it started. Death to if-statements.
 
 
 Notes from Beeminder Discord on 2021-12-30:
